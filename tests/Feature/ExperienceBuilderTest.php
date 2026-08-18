@@ -122,7 +122,7 @@ it('can access publish page for a project', function () {
     $this->actingAs($this->user)
         ->get(route('studio.builder.projects.publish', $project->slug))
         ->assertOk()
-        ->assertSee('Category');
+        ->assertSee('Kategori');
 });
 
 it('can delete a project', function () {

@@ -543,6 +543,27 @@ Menurutku, roadmap ini menjaga keseimbangan antara target jangka pendek (mengemb
 
 ## Changelog (Quality Improvements)
 
+### v12.2 — Security & i18n Improvements (2026-08-18)
+
+**Security**
+- `APP_DEBUG` di `.env.production` diubah ke `false` untuk mencegah leaking stack traces di production.
+
+**Deployment**
+- Membuat [`update.sh`](update.sh) — script incremental update untuk VPS production (git pull, composer install, migrate, npm build, cache rebuild, queue restart). Auto-detects PHP binary untuk aaPanel/custom builds.
+
+**Internationalization (i18n)**
+- Membuat file terjemahan Bahasa Indonesia: [`lang/id.json`](lang/id.json) (27 keys — profile, auth, common UI), [`lang/id/auth.php`](lang/id/auth.php) (pesan error auth), [`lang/id/validation.php`](lang/id/validation.php) (lengkap + attribute labels).
+- Membuat file terjemahan English sebagai fallback: [`lang/en.json`](lang/en.json), [`lang/en/auth.php`](lang/en/auth.php), [`lang/en/validation.php`](lang/en/validation.php).
+
+**Bug Fix**
+- Admin Panel mobile navigation: Superadmin sekarang bisa melihat link "Admin Panel" di mobile menu. Sebelumnya hanya `isAdmin()` yang dicek, sekarang ditambah `isSuperAdmin()` ([`app-header.blade.php`](resources/views/components/app-header.blade.php:267)).
+
+**Configuration**
+- `.env.example` disinkronkan dengan production: `APP_NAME=NotEDs`, `APP_LOCALE=id`, `APP_TIMEZONE=Asia/Jakarta`.
+- Membuat `.env.production.example` sebagai template deployment tanpa secrets.
+
+---
+
 ### v12.1 — Lightweight Improvements (2026-08-06)
 
 **Code Quality & UX**

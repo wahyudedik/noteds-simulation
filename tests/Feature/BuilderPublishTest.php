@@ -29,8 +29,8 @@ it('shows publish page for authenticated user', function () {
     $this->actingAs($this->user)
         ->get(route('studio.builder.projects.publish', $this->project->slug))
         ->assertOk()
-        ->assertSee('Publish')
-        ->assertSee('Category');
+        ->assertSee('Publikasi')
+        ->assertSee('Kategori');
 });
 
 it('prevents other users from viewing publish page', function () {

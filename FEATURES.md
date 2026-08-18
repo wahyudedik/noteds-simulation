@@ -2843,6 +2843,18 @@ $table->fullText(['title', 'description']); // Full-text search
 
 ## Changelog (Quality Improvements)
 
+### v12.2 — 2026-08-18
+
+| Perubahan | Detail | File |
+|:---|:---|:---|
+| **Security Fix: APP_DEBUG=false** | `APP_DEBUG` di `.env.production` diubah ke `false` untuk mencegah leaking stack traces di production. | [`.env.production`](.env.production) |
+| **Production Update Script** | Membuat [`update.sh`](update.sh) untuk incremental update di VPS (git pull, composer, migrate, npm build, cache). | [`update.sh`](update.sh) |
+| **Indonesian Translations** | Membuat file terjemahan Bahasa Indonesia: `lang/id.json` (27 keys), `lang/id/auth.php`, `lang/id/validation.php` (lengkap). | [`lang/id.json`](lang/id.json), [`lang/id/auth.php`](lang/id/auth.php), [`lang/id/validation.php`](lang/id/validation.php) |
+| **English Fallback Translations** | Membuat file terjemahan English: `lang/en.json`, `lang/en/auth.php`, `lang/en/validation.php`. | [`lang/en.json`](lang/en.json), [`lang/en/auth.php`](lang/en/auth.php), [`lang/en/validation.php`](lang/en/validation.php) |
+| **Admin Panel Mobile Nav Fix** | Superadmin sekarang bisa melihat link "Admin Panel" di mobile navigation. Sebelumnya hanya `isAdmin()` yang dicek, sekarang ditambah `isSuperAdmin()`. | [`app-header.blade.php`](resources/views/components/app-header.blade.php) |
+| **Env Example Sync** | `.env.example` disinkronkan dengan production: `APP_NAME=NotEDs`, `APP_LOCALE=id`, `APP_TIMEZONE=Asia/Jakarta`. | [`.env.example`](.env.example) |
+| **Production Env Template** | Membuat `.env.production.example` sebagai template deployment tanpa secrets. | [`.env.production.example`](.env.production.example) |
+
 ### v12.1 — 2026-08-06
 
 | Perubahan | Detail | File |
