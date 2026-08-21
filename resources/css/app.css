@@ -323,6 +323,10 @@ body.fullscreen-mode {
 /* Respect prefers-reduced-motion for accessibility */
 @media (prefers-reduced-motion: reduce) {
 
+    html {
+        scroll-behavior: auto !important;
+    }
+
     *,
     *::before,
     *::after {
@@ -330,5 +334,15 @@ body.fullscreen-mode {
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
+    }
+
+    /* Disable transforms on hover states */
+    .simulation-card:hover img,
+    .simulation-card:active img {
+        transform: none !important;
+    }
+
+    .wa-float-btn a:hover {
+        transform: none !important;
     }
 }

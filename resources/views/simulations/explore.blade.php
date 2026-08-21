@@ -174,20 +174,13 @@
 
             {{-- Empty State --}}
             @if($featured->count() === 0 && $trending->count() === 0)
-            <div class="text-center py-20">
-                <svg class="w-16 h-16 mx-auto text-gray-300 dark:text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                <h3 class="text-xl font-semibold text-gray-700 dark:text-gray-300 mt-4 mb-2">Tidak ada experience ditemukan</h3>
-                <p class="text-gray-500 dark:text-gray-400 mb-4">
-                    @if($activeCategory)
-                        Belum ada experience di kategori "{{ $activeCategory }}". Coba kategori lain.
-                    @else
-                        Belum ada experience yang tersedia. Sabar ya!
-                    @endif
-                </p>
-                <a href="{{ route('home') }}" class="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition">
-                    Kembali ke Beranda
-                </a>
-            </div>
+            <x-empty-state
+                :icon="'<svg class="w-16 h-16" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>'"
+                title="Tidak ada experience ditemukan"
+                :description="$activeCategory ? 'Belum ada experience di kategori "' . $activeCategory . '". Coba kategori lain.' : 'Belum ada experience yang tersedia. Sabar ya!'"
+                :action-url="route('home')"
+                action-text="Kembali ke Beranda"
+            />
             @endif
         </div>
     </div>

@@ -75,25 +75,25 @@
                                 <input type="hidden" name="allow_banner" value="0">
                                 <input type="checkbox" name="allow_banner" value="1" {{ $network->allow_banner ? 'checked' : '' }}
                                        class="rounded border-gray-300 text-green-600 dark:text-green-400">
-                                <label class="text-sm text-gray-700 dark:text-gray-300">Banner ✓</label>
+                                <label class="text-sm text-gray-700 dark:text-gray-300">Banner</label>
                             </div>
                             <div class="flex items-center gap-2">
                                 <input type="hidden" name="allow_native" value="0">
                                 <input type="checkbox" name="allow_native" value="1" {{ $network->allow_native ? 'checked' : '' }}
                                        class="rounded border-gray-300 text-green-600 dark:text-green-400">
-                                <label class="text-sm text-gray-700 dark:text-gray-300">Native ✓</label>
+                                <label class="text-sm text-gray-700 dark:text-gray-300">Native</label>
                             </div>
                             <div class="flex items-center gap-2">
                                 <input type="hidden" name="allow_video" value="0">
                                 <input type="checkbox" name="allow_video" value="1" {{ $network->allow_video ? 'checked' : '' }}
                                        class="rounded border-gray-300 text-yellow-600 dark:text-yellow-400">
-                                <label class="text-sm text-gray-700 dark:text-gray-300">Video ⚠</label>
+                                <label class="text-sm text-gray-700 dark:text-gray-300">Video</label>
                             </div>
                             <div class="flex items-center gap-2">
                                 <input type="hidden" name="allow_interstitial" value="0">
                                 <input type="checkbox" name="allow_interstitial" value="1" {{ $network->allow_interstitial ? 'checked' : '' }}
                                        class="rounded border-gray-300 text-yellow-600 dark:text-yellow-400">
-                                <label class="text-sm text-gray-700 dark:text-gray-300">Interstitial ⚠</label>
+                                <label class="text-sm text-gray-700 dark:text-gray-300">Interstitial</label>
                             </div>
                         </div>
                         <p class="mt-2 text-xs text-red-500 dark:text-red-400">Pop-under <strong>dinonaktifkan</strong> untuk semua network demi keamanan pengguna.</p>

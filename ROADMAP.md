@@ -543,6 +543,30 @@ Menurutku, roadmap ini menjaga keseimbangan antara target jangka pendek (mengemb
 
 ## Changelog (Quality Improvements)
 
+### v13.0 — Accessibility & UX Improvements (2026-08-21)
+
+#### Added
+- Skip-to-content link untuk screen reader accessibility
+- Prefers-reduced-motion CSS untuk user yang sensitif terhadap animasi
+- Keyboard shortcuts untuk simulation player (`Space`, `K`, `F`, `Esc`, `?`)
+- Empty state component reusable (`<x-empty-state>`)
+- Loading state pada tombol aksi (bookmark, favorite, follow, reactions, rating)
+- Confirmation dialog component reusable (`<x-confirm-dialog>`)
+
+#### Fixed
+- N+1 query di related simulations ([`SimulationController`](app/Http/Controllers/SimulationController.php))
+- N+1 query di marketplace creator info ([`MarketplaceController`](app/Http/Controllers/MarketplaceController.php))
+- `APP_ENV=local` → `production` di [`.env.production.example`](.env.production.example)
+- `LOG_LEVEL=debug` → `warning` di [`.env.production.example`](.env.production.example)
+- Emoji → SVG icons di leaderboard dan marketplace card
+
+#### Improved
+- Mobile responsiveness audit (semua halaman sudah responsive)
+- Navigation role-based audit (sudah konsisten)
+- Eloquent relations audit (3 fix diterapkan)
+
+---
+
 ### v12.2 — Security & i18n Improvements (2026-08-18)
 
 **Security**

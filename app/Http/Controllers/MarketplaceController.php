@@ -103,7 +103,12 @@ class MarketplaceController extends Controller
     public function show(string $slug): View
     {
         $simulation = Simulation::where('slug', $slug)
-            ->with(['user', 'ratings.user', 'comments.user'])
+            ->with(['user' => function ($q) {
+                $q->withCount([
+                    'simulations as published_simulations_count' => fn ($sq) => $sq->published(),
+                    'followers',
+                ]);
+            }, 'ratings.user', 'comments.user'])
             ->published()
             ->firstOrFail();
 

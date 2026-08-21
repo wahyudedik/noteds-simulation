@@ -92,14 +92,13 @@
                     {{ $collections->links() }}
                 </div>
             @else
-                <div class="text-center py-16">
-                    <svg class="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-                    <h3 class="text-gray-500 dark:text-gray-400 text-lg font-medium">Belum ada collection</h3>
-                    <p class="text-gray-400 dark:text-gray-500 text-sm mt-2">Buat collection untuk mengorganisasi experience favorit Anda.</p>
-                    <a href="{{ route('collections.create') }}" class="inline-flex items-center gap-2 mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition">
-                        Buat Collection Pertama
-                    </a>
-                </div>
+                <x-empty-state
+                    :icon="'<svg class="w-16 h-16" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>'"
+                    title="Belum ada collection"
+                    description="Buat collection untuk mengorganisasi experience favorit Anda."
+                    :action-url="route('collections.create')"
+                    action-text="Buat Collection Pertama"
+                />
             @endif
         </div>
     </div>

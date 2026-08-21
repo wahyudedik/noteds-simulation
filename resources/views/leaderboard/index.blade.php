@@ -46,12 +46,14 @@
             {{-- Leaderboard Type Tabs --}}
             <div class="flex items-center justify-between mb-6">
                 <div class="flex items-center gap-2">
-                    <span class="inline-flex items-center px-3 py-1.5 text-sm font-semibold bg-gray-900 text-white dark:bg-white dark:text-gray-900 rounded-lg">
-                        🎯 Poin
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold bg-gray-900 text-white dark:bg-white dark:text-gray-900 rounded-lg">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>
+                        Poin
                     </span>
                     <a href="{{ route('leaderboard.creators') }}"
-                       class="px-3 py-1.5 text-sm font-medium rounded-lg transition bg-white text-gray-600 hover:bg-gray-100 border border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:border-gray-700">
-                        🏆 Creator
+                       class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg transition bg-white text-gray-600 hover:bg-gray-100 border border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:border-gray-700">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/></svg>
+                        Creator
                     </a>
                 </div>
             </div>
@@ -120,9 +122,12 @@
                                         <td class="py-3 px-3 sm:px-4">
                                             @if($rank < 3)
                                                 @php
-                                                    $rankLabels = [0 => '🥇 1', 1 => '🥈 2', 2 => '🥉 3'];
+                                                    $rankColors = [0 => 'text-yellow-500', 1 => 'text-gray-400', 2 => 'text-amber-600'];
                                                 @endphp
-                                                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ $rankLabels[$rank] }}</span>
+                                                <span class="inline-flex items-center gap-1 text-sm font-semibold {{ $rankColors[$rank] }}">
+                                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                                                    {{ $rank + 1 }}
+                                                </span>
                                             @else
                                                 <span class="text-sm font-medium text-gray-500 dark:text-gray-400">{{ $rank + 1 }}</span>
                                             @endif

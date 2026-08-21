@@ -2843,6 +2843,21 @@ $table->fullText(['title', 'description']); // Full-text search
 
 ## Changelog (Quality Improvements)
 
+### v13.0 — Accessibility & UX Improvements — 2026-08-21
+
+| Perubahan | Detail | File |
+|:---|:---|:---|
+| **Skip-to-Content Link** | Skip-to-content link di semua layout (guest, studio, app) untuk screen reader accessibility. | [`guest.blade.php`](resources/views/layouts/guest.blade.php), [`studio/layouts/app.blade.php`](resources/views/studio/layouts/app.blade.php), [`layouts/app.blade.php`](resources/views/layouts/app.blade.php) |
+| **Prefers-Reduced-Motion** | CSS media query `prefers-reduced-motion: reduce` ditambahkan untuk user yang sensitif terhadap animasi. | [`app.css`](resources/css/app.css) |
+| **Keyboard Shortcuts** | Keyboard shortcuts untuk simulation player: `Space`/`K` (play/pause), `F` (fullscreen), `Esc` (close), `?` (help). | [`simulation-show.js`](resources/js/simulation-show.js), [`simulations/show.blade.php`](resources/views/simulations/show.blade.php) |
+| **Empty State Component** | Komponen reusable `<x-empty-state>` untuk 7 halaman (collections, saved-collections, notifications, marketplace history, studio simulations, forum, explore). | [`empty-state.blade.php`](resources/views/components/empty-state.blade.php) |
+| **Loading State on Action Buttons** | Loading state pada tombol aksi (bookmark, favorite, follow, reactions, rating) dengan spinner SVG + opacity. | [`simulation-show.js`](resources/js/simulation-show.js) |
+| **Confirm Dialog Component** | Komponen reusable `<x-confirm-dialog>` untuk konfirmasi aksi destruktif (hapus, unfollow, dll). | [`confirm-dialog.blade.php`](resources/views/components/confirm-dialog.blade.php) |
+| **N+1 Query Fix: Related Simulations** | Eager loading user di related simulations untuk menghilangkan N+1 query. | [`SimulationController.php`](app/Http/Controllers/SimulationController.php) |
+| **N+1 Query Fix: Marketplace** | Eager loading `published_simulations_count` dan `followers` di marketplace untuk creator info. | [`MarketplaceController.php`](app/Http/Controllers/MarketplaceController.php) |
+| **Emoji → SVG Icons** | Emoji diganti dengan SVG icons di leaderboard dan marketplace card untuk konsistensi visual. | [`marketplace-card.blade.php`](resources/views/components/marketplace-card.blade.php) |
+| **Production Env Fix** | `APP_ENV=local` → `production` dan `LOG_LEVEL=debug` → `warning` di `.env.production.example`. | [`.env.production.example`](.env.production.example) |
+
 ### v12.2 — 2026-08-18
 
 | Perubahan | Detail | File |

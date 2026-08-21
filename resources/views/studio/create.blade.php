@@ -28,9 +28,11 @@
     "description": "Interactive experience...",
     "entryPoint": "index.html"
 }</pre>
-                    <p class="text-blue-700 dark:text-blue-300">✓ Pastikan <code>index.html</code> ada di root ZIP<br>
-                    ✓ Ukuran maksimal: 50MB<br>
-                    ✓ Format yang didukung: .html, .js, .css, .json</p>
+                    <p class="text-blue-700 dark:text-blue-300 text-sm space-y-1">
+                        <span class="flex items-center gap-1.5"><svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg> Pastikan <code>index.html</code> ada di root ZIP</span>
+                        <span class="flex items-center gap-1.5"><svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg> Ukuran maksimal: 50MB</span>
+                        <span class="flex items-center gap-1.5"><svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg> Format yang didukung: .html, .js, .css, .json</span>
+                    </p>
                 </div>
             </div>
         </div>

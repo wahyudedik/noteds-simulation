@@ -156,8 +156,9 @@
                                     <div class="mb-2">
                                         <textarea name="review_notes" rows="2" placeholder="Catatan review (opsional)" class="w-full text-sm border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"></textarea>
                                     </div>
-                                    <button type="submit" class="w-full px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg transition">
-                                        ✓ Setujui
+                                    <button type="submit" class="w-full px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg transition inline-flex items-center justify-center gap-1.5">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                        Setujui
                                     </button>
                                 </form>
                             @endif
@@ -187,9 +188,10 @@
                                     <div class="mb-2">
                                         <textarea name="review_notes" rows="2" placeholder="Alasan penolakan" class="w-full text-sm border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500"></textarea>
                                     </div>
-                                    <button type="submit" class="w-full px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg transition"
+                                    <button type="submit" class="w-full px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg transition inline-flex items-center justify-center gap-1.5"
                                         onclick="confirmSubmit(this.closest('form'), 'Yakin ingin menolak payout ini? Berikan alasan penolakan jika diperlukan.', { title: 'Tolak Payout', confirmText: 'Ya, Tolak' })">
-                                        ✗ Tolak
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                                        Tolak
                                     </button>
                                 </form>
                             @endif

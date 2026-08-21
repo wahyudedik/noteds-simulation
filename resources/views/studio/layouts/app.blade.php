@@ -16,6 +16,9 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans antialiased bg-gray-50 dark:bg-gray-900" x-data="{ mobileSidebar: false }">
+        <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:top-2 focus:left-2 focus:bg-blue-600 focus:text-white focus:px-4 focus:py-2 focus:rounded-lg focus:font-medium focus:shadow-lg">
+            Lewati ke konten utama
+        </a>
         <div class="min-h-screen flex">
 
             {{-- Sidebar --}}
@@ -166,7 +169,7 @@
                 </header>
 
                 {{-- Page Content --}}
-                <main class="p-4 sm:p-6 lg:p-8">
+                <main id="main-content" class="p-4 sm:p-6 lg:p-8">
                     {{ $slot }}
                 </main>
             </div>

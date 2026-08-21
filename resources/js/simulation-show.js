@@ -35,6 +35,27 @@ window.getPlayerConfig = function () {
     };
 };
 
+// ─── Loading State Helpers ────────────────────────────────────────────────────
+
+window.setButtonLoading = function (btnId, loading) {
+    var btn = document.getElementById(btnId);
+    if (!btn) return;
+    var textEl = btn.querySelector('.btn-text');
+    var spinnerEl = btn.querySelector('.btn-spinner');
+    var iconEl = btn.querySelector('.btn-icon');
+    if (loading) {
+        btn.disabled = true;
+        btn.classList.add('opacity-70', 'cursor-not-allowed');
+        if (spinnerEl) { spinnerEl.classList.remove('hidden'); }
+        if (iconEl) { iconEl.classList.add('hidden'); }
+    } else {
+        btn.disabled = false;
+        btn.classList.remove('opacity-70', 'cursor-not-allowed');
+        if (spinnerEl) { spinnerEl.classList.add('hidden'); }
+        if (iconEl) { iconEl.classList.remove('hidden'); }
+    }
+};
+
 // ─── Player Controls ──────────────────────────────────────────────────────────
 
 window.playSimulation = function () {
@@ -183,11 +204,13 @@ window.copyLink = function () {
 
 window.toggleFavorite = function () {
     var config = window.getPlayerConfig();
+    window.setButtonLoading('favorite-btn', true);
     window.ajaxPost(config.favoritesUrl, {}, function (result) {
+        window.setButtonLoading('favorite-btn', false);
         if (!result) return;
         var btn = document.getElementById('favorite-btn');
         var countEl = document.getElementById('favorite-count');
-        var svg = btn.querySelector('svg');
+        var svg = btn.querySelector('.btn-icon');
         if (result.favorited) {
             btn.classList.add('text-red-500');
             svg.setAttribute('fill', 'currentColor');
@@ -210,17 +233,19 @@ window.trackShare = function (platform) {
 
 window.toggleBookmark = function () {
     var config = window.getPlayerConfig();
+    window.setButtonLoading('bookmark-btn', true);
     window.ajaxPost(config.bookmarksUrl, { simulation_id: config.simulationId }, function (result) {
+        window.setButtonLoading('bookmark-btn', false);
         if (!result) return;
         var btn = document.getElementById('bookmark-btn');
         var text = document.getElementById('bookmark-text');
         if (result.bookmarked) {
             btn.classList.add('active');
-            btn.querySelector('svg').setAttribute('fill', 'currentColor');
+            btn.querySelector('.btn-icon').setAttribute('fill', 'currentColor');
             text.textContent = 'Tersimpan';
         } else {
             btn.classList.remove('active');
-            btn.querySelector('svg').setAttribute('fill', 'none');
+            btn.querySelector('.btn-icon').setAttribute('fill', 'none');
             text.textContent = 'Bookmark';
         }
     });
@@ -245,9 +270,12 @@ window.addToCollection = function (collectionId) {
 
 window.toggleReaction = function (type) {
     var config = window.getPlayerConfig();
+    var btnId = 'reaction-' + type;
+    window.setButtonLoading(btnId, true);
     window.ajaxPost(config.reactionsUrl, { simulation_id: config.simulationId, type: type }, function (result) {
+        window.setButtonLoading(btnId, false);
         if (!result) return;
-        var btn = document.getElementById('reaction-' + type);
+        var btn = document.getElementById(btnId);
         var countEl = document.getElementById('reaction-count-' + type);
         if (result.active) {
             btn.classList.add('active');
@@ -262,6 +290,8 @@ window.toggleReaction = function (type) {
 
 window.setRating = function (value) {
     var config = window.getPlayerConfig();
+    var ratingText = document.getElementById('rating-text');
+    ratingText.textContent = 'Mengirim...';
     window.ajaxPost(config.ratingsUrl, { simulation_id: config.simulationId, rating: value }, function (result) {
         if (!result) return;
         var stars = document.querySelectorAll('#rating-stars .rating-star');
@@ -274,14 +304,16 @@ window.setRating = function (value) {
                 star.classList.add('text-gray-300');
             }
         });
-        document.getElementById('rating-text').textContent = value + '/5';
+        ratingText.textContent = value + '/5';
     });
 };
 
 // ─── Follow ───────────────────────────────────────────────────────────────────
 
 window.toggleFollow = function (username) {
+    window.setButtonLoading('follow-btn', true);
     window.ajaxPost('/follows/' + username + '/toggle', {}, function (result) {
+        window.setButtonLoading('follow-btn', false);
         if (!result) return;
         var btn = document.getElementById('follow-btn');
         var text = document.getElementById('follow-text');

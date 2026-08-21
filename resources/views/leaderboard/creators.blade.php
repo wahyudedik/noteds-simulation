@@ -1,8 +1,9 @@
 <x-app-layout x-data="{ loading: true }" x-init="setTimeout(() => loading = false, 500)">
     <x-slot name="header">
         <div class="flex items-center justify-between">
-            <h2 class="font-semibold text-xl text-gray-800 dark:text-white leading-tight">
-                🏆 Top Creators
+            <h2 class="font-semibold text-xl text-gray-800 dark:text-white leading-tight flex items-center gap-2">
+                <svg class="w-6 h-6 text-yellow-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                Top Creators
             </h2>
             <a href="{{ route('leaderboard.index') }}" class="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition">
                 ← Leaderboard Poin
@@ -65,7 +66,7 @@
             {{-- Sort Tabs --}}
             <div class="flex flex-wrap items-center gap-2 mb-8">
                 <span class="text-xs text-gray-500 dark:text-gray-400 mr-1">Urutkan:</span>
-                @foreach(['ranking' => '🏆 Ranking', 'followers' => '👥 Followers', 'simulations' => '📦 Simulasi', 'rating' => '⭐ Rating'] as $key => $label)
+                @foreach(['ranking' => 'Ranking', 'followers' => 'Followers', 'simulations' => 'Simulasi', 'rating' => 'Rating'] as $key => $label)
                     <a href="{{ route('leaderboard.creators', ['period' => $period, 'sort' => $key]) }}"
                        class="px-3 py-1.5 text-xs font-medium rounded-full transition {{ $sortBy === $key ? 'bg-blue-600 text-white dark:bg-blue-500' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600' }}">
                         {{ $label }}
@@ -116,7 +117,8 @@
             @if($trendingCreators->count() > 0)
                 <div class="mb-10">
                     <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                        <span class="text-orange-500">🔥</span> Trending Creator
+                        <svg class="w-5 h-5 text-orange-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 23c-3.6 0-8-3.127-8-8.5C4 10.5 12 1 12 1s8 9.5 8 13.5c0 5.373-4.4 8.5-8 8.5zm0-18.5C8.6 7.2 6 12.1 6 14.5 6 18.649 9.134 21 12 21s6-2.351 6-6.5c0-2.4-2.6-7.3-6-10z"/></svg>
+                        Trending Creator
                         <span class="text-xs font-normal text-gray-500 dark:text-gray-400 ml-1">— Aktif minggu ini</span>
                     </h3>
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -163,9 +165,12 @@
                                         <td class="py-3 px-3 sm:px-4">
                                             @if($rank < 3)
                                                 @php
-                                                    $rankLabels = [0 => '🥇 1', 1 => '🥈 2', 2 => '🥉 3'];
+                                                    $rankColors = [0 => 'text-yellow-500', 1 => 'text-gray-400', 2 => 'text-amber-600'];
                                                 @endphp
-                                                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ $rankLabels[$rank] }}</span>
+                                                <span class="inline-flex items-center gap-1 text-sm font-semibold {{ $rankColors[$rank] }}">
+                                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                                                    {{ $rank + 1 }}
+                                                </span>
                                             @else
                                                 <span class="text-sm font-medium text-gray-500 dark:text-gray-400">{{ $rank + 1 }}</span>
                                             @endif

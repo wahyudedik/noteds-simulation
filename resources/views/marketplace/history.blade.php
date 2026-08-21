@@ -90,19 +90,14 @@
                     </div>
                 </div>
             @else
-                {{-- Empty State --}}
-                <div class="mt-6 bg-white dark:bg-gray-800 shadow-sm rounded-lg p-12 text-center">
-                    <svg class="mx-auto h-16 w-16 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 100 4 2 2 0 000-4z" />
-                    </svg>
-                    <h3 class="mt-4 text-lg font-medium text-gray-900 dark:text-gray-100">Belum ada pembelian</h3>
-                    <p class="mt-2 text-gray-500 dark:text-gray-400">Mulai jelajahi marketplace dan temukan simulasi menarik.</p>
-                    <div class="mt-6">
-                        <a href="{{ route('marketplace.index') }}"
-                           class="inline-flex items-center px-6 py-3 border border-transparent text-base font-semibold rounded-lg text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 transition-colors">
-                            Jelajahi Marketplace
-                        </a>
-                    </div>
+                <div class="mt-6">
+                    <x-empty-state
+                        :icon="'<svg class="w-16 h-16" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 100 4 2 2 0 000-4z"/></svg>'"
+                        title="Belum ada pembelian"
+                        description="Mulai jelajahi marketplace dan temukan simulasi menarik."
+                        :action-url="route('marketplace.index')"
+                        action-text="Jelajahi Marketplace"
+                    />
                 </div>
             @endif
         </div>

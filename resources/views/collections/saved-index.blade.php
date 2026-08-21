@@ -61,12 +61,13 @@
                     {{ $savedCollections->links() }}
                 </div>
             @else
-                <div class="text-center py-16">
-                    <svg class="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" /></svg>
-                    <h3 class="text-gray-500 dark:text-gray-400 text-lg font-medium">Belum ada collection tersimpan</h3>
-                    <p class="text-gray-400 dark:text-gray-500 text-sm mt-2">Simpan collection dari pengguna lain untuk melihatnya di sini.</p>
-                    <a href="{{ route('home') }}" class="mt-4 inline-block px-6 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 dark:hover:bg-blue-500 transition">Jelajahi Experience</a>
-                </div>
+                <x-empty-state
+                    :icon="'<svg class="w-16 h-16" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>'"
+                    title="Belum ada collection tersimpan"
+                    description="Simpan collection dari pengguna lain untuk melihatnya di sini."
+                    :action-url="route('home')"
+                    action-text="Jelajahi Experience"
+                />
             @endif
         </div>
     </div>

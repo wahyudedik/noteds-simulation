@@ -392,7 +392,7 @@
                                         <x-verified-badge />
                                     @endif
                                 </div>
-                                <p class="text-xs text-gray-500 dark:text-gray-400">{{ $simulation->user->simulations()->published()->count() }} simulasi</p>
+                                <p class="text-xs text-gray-500 dark:text-gray-400">{{ number_format($simulation->user->published_simulations_count ?? $simulation->user->simulations()->published()->count()) }} simulasi</p>
                             </div>
                         </a>
                     </div>

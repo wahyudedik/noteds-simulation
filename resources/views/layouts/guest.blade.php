@@ -16,6 +16,9 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans text-gray-900 dark:text-gray-100 antialiased">
+        <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:top-2 focus:left-2 focus:bg-blue-600 focus:text-white focus:px-4 focus:py-2 focus:rounded-lg focus:font-medium focus:shadow-lg">
+            Lewati ke konten utama
+        </a>
         <div class="min-h-screen flex">
             {{-- Left Panel: Branding --}}
             <div class="hidden lg:flex lg:w-1/2 xl:w-[55%] relative overflow-hidden"
@@ -78,7 +81,7 @@
             </div>
 
             {{-- Right Panel: Auth Form --}}
-            <div class="w-full lg:w-1/2 xl:w-[45%] flex items-center justify-center p-6 sm:p-8 bg-gray-50 dark:bg-gray-900">
+            <main id="main-content" class="w-full lg:w-1/2 xl:w-[45%] flex items-center justify-center p-6 sm:p-8 bg-gray-50 dark:bg-gray-900">
                 <div class="w-full max-w-md">
                     {{-- Mobile logo --}}
                     <div class="lg:hidden flex items-center justify-center mb-8">
@@ -97,7 +100,7 @@
                         </a>
                     </div>
                 </div>
-            </div>
+            </main>
         </div>
     </body>
 </html>

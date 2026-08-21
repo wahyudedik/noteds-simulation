@@ -51,7 +51,9 @@
                                         <td class="py-3 px-2 text-gray-500 dark:text-gray-400 text-xs">{{ Str::limit($seo->meta_description, 50) }}</td>
                                         <td class="py-3 px-2 text-center">
                                             @if($seo->structured_data)
-                                                <span class="inline-flex px-2 py-0.5 text-xs font-medium bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 rounded-full">✓</span>
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 rounded-full">
+                                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                                </span>
                                             @else
                                                 <span class="text-gray-300">—</span>
                                             @endif

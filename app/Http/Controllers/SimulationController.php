@@ -400,6 +400,7 @@ class SimulationController extends Controller
 
         // Related simulations: prioritize same category, then matching tags
         $related = Simulation::published()
+            ->with('user')
             ->where('id', '!=', $simulation->id)
             ->where(function ($q) use ($simulation) {
                 $q->where('category', $simulation->category)
