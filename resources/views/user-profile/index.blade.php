@@ -176,7 +176,32 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                             @foreach($data['history'] as $play)
                                 @if($play->simulation)
-                                    @include('components.simulation-card', ['simulation' => $play->simulation])
+                                    <div class="relative group">
+                                        {{-- Play history metadata --}}
+                                        <div class="bg-white dark:bg-gray-800 rounded-t-xl px-3 py-2 border border-b-0 border-gray-100 dark:border-gray-700 flex items-center justify-between text-xs">
+                                            <div class="flex items-center gap-2 text-gray-500 dark:text-gray-400 min-w-0">
+                                                <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                                <span class="truncate">{{ $play->created_at->diffForHumans() }}</span>
+                                                @if($play->duration_seconds)
+                                                    <span class="text-gray-300 dark:text-gray-600">&middot;</span>
+                                                    <span class="flex-shrink-0">{{ gmdate('i:s', $play->duration_seconds) }} menit</span>
+                                                @endif
+                                            </div>
+                                            @if($play->completed)
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-green-100 text-green-700 dark:bg-green-900/50 dark:text-green-400 flex-shrink-0">
+                                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                                    Selesai
+                                                </span>
+                                            @else
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-yellow-100 text-yellow-700 dark:bg-yellow-900/50 dark:text-yellow-400 flex-shrink-0">
+                                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                                    Belum Selesai
+                                                </span>
+                                            @endif
+                                        </div>
+                                        {{-- Simulation card --}}
+                                        @include('components.simulation-card', ['simulation' => $play->simulation])
+                                    </div>
                                 @endif
                             @endforeach
                         </div>

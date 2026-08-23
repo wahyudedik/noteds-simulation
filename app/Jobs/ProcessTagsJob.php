@@ -28,7 +28,7 @@ class ProcessTagsJob implements ShouldQueue
 
     public function __construct(
         public int $simulationId,
-        public string $tagString,
+        public ?string $tagString = null,
     ) {}
 
     /**
@@ -41,6 +41,10 @@ class ProcessTagsJob implements ShouldQueue
         if (! $simulation) {
             Log::info('ProcessTagsJob: simulation not found', ['simulation_id' => $this->simulationId]);
 
+            return;
+        }
+
+        if (empty($this->tagString)) {
             return;
         }
 

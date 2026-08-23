@@ -38,9 +38,9 @@ Game dibuat untuk hiburan. Experience dibuat untuk memahami konsep. Walaupun sam
 
 ---
 
-## PHASE 1 — Foundation (V1)
+## PHASE 1 — Foundation (V1) ✅ DONE
 
-**Status**: Production (MVP)
+**Status**: ✅ Production — Semua item tercapai (updated 2026-08-22)
 
 **Tujuan**
 
@@ -48,51 +48,47 @@ Membuktikan bahwa pengguna tertarik belajar melalui Experience interaktif.
 
 Fokus
 
-Website production.
-
-Authentication.
-
-Dashboard.
-
-Experience Engine v1.
-
-HTML Renderer.
-
-Upload HTML.
-
-Kategori.
-
-Mata pelajaran.
-
-Search.
-
-Trending.
-
-Bookmark.
-
-Like.
-
-Komentar.
-
-Follow Creator.
-
-Notification.
-
-Analytics dasar (View & Play).
-
-Creator Profile.
-
-Creator Dashboard.
-
-Revenue Dashboard.
-
-Admin Dashboard.
+- ✅ Website production.
+- ✅ Authentication.
+- ✅ Dashboard.
+- ✅ Experience Engine v1.
+- ✅ HTML Renderer.
+- ✅ Upload HTML.
+- ✅ Kategori.
+- ✅ Mata pelajaran.
+- ✅ Search.
+- ✅ Trending.
+- ✅ Bookmark.
+- ✅ Like.
+- ✅ Komentar.
+- ✅ Follow Creator.
+- ✅ Notification.
+- ✅ Analytics dasar (View & Play).
+- ✅ Creator Profile.
+- ✅ Creator Dashboard.
+- ✅ Revenue Dashboard.
+- ✅ Admin Dashboard.
+- ✅ Rate Limiting (6 limiters).
+- ✅ Middleware: TrackPlayHistory, IncrementViewCount.
+- ✅ Route Splitting (web.php → studio.php, admin.php, api.php).
+- ✅ Creator Broadcast (async queued).
+- ✅ Play History tab di profil pengguna.
+- ✅ Bug fixes & code quality improvements.
 
 
 Arsitektur
 
+```
 Experience Engine
 └── HTML Renderer
+
+Route Structure:
+web.php          → User side (beranda, explore, simulasi, profil, collections)
+studio.php       → Creator side (dashboard, CRUD, analytics, broadcast)
+admin.php        → Admin panel (moderasi, users, ads, SEO, analytics)
+api.php          → Public REST API + ad tracking
+auth.php         → Autentikasi (login, register, OAuth)
+```
 
 
 ---
@@ -541,7 +537,48 @@ Menurutku, roadmap ini menjaga keseimbangan antara target jangka pendek (mengemb
 
 ---
 
+## Progress
+
+```
+Phase 1 (Foundation)    ████████████████████ 100% ✅ DONE
+Phase 2 (Package)       ░░░░░░░░░░░░░░░░░░░░   0% — Next
+Phase 3 (Multi Renderer)░░░░░░░░░░░░░░░░░░░░   0%
+Phase 4 (Studio)        ░░░░░░░░░░░░░░░░░░░░   0%
+Phase 5 (Marketplace)   ░░░░░░░░░░░░░░░░░░░░   0%
+Phase 6 (Creator Econ)  ░░░░░░░░░░░░░░░░░░░░   0%
+Phase 7 (SDK)           ░░░░░░░░░░░░░░░░░░░░   0%
+Phase 8 (Package Format)░░░░░░░░░░░░░░░░░░░░   0%
+Phase 9 (Universal)     ░░░░░░░░░░░░░░░░░░░░   0%
+Phase 10 (Global)       ░░░░░░░░░░░░░░░░░░░░   0%
+```
+
+---
+
+## Next Steps (Post Phase 1)
+
+1. **Phase 2 — Experience Package**: Upload ZIP, manifest.json, thumbnail, preview, asset management, versioning.
+2. **Multi-language support**: Implementasi i18n untuk ekspansi internasional.
+3. **PWA**: Progressive Web App untuk pengalaman mobile-like.
+4. **Performance optimization**: CDN, lazy loading, database indexing lanjutan.
+
+---
+
 ## Changelog (Quality Improvements)
+
+### v14.0 — Architecture, Security & Creator Tools (2026-08-22)
+
+#### Added
+- Route splitting: `web.php` dipecah menjadi `studio.php`, `admin.php`, `api.php` untuk maintainability.
+- 6 rate limiters: `api`, `login`, `comment`, `search`, `action`, `broadcast` di [`AppServiceProvider`](app/Providers/AppServiceProvider.php).
+- Middleware [`TrackPlayHistory`](app/Http/Middleware/TrackPlayHistory.php): mencatat riwayat bermain + play_count + durasi sesi.
+- Middleware [`IncrementViewCount`](app/Http/Middleware/IncrementViewCount.php): mencatat view dengan deduplikasi 5 menit.
+- Tab "Riwayat Bermain" di profil pengguna.
+- Creator Broadcast: kirim pesan ke followers secara async via [`SendBroadcastJob`](app/Jobs/SendBroadcastJob.php).
+- Rate limit `broadcast`: maks 1 per jam per user.
+
+#### Fixed
+- [`ProcessTagsJob`](app/Jobs/ProcessTagsJob.php): `$tagString` parameter diubah menjadi nullable.
+- Tailwind CSS: hapus konflik `@tailwindcss/vite`, gunakan Tailwind 3 via PostCSS.
 
 ### v13.0 — Accessibility & UX Improvements (2026-08-21)
 

@@ -6,6 +6,7 @@ use App\Jobs\ExtractSimulationJob;
 use App\Jobs\ProcessTagsJob;
 use App\Jobs\ResizeThumbnailJob;
 use App\Jobs\ScanSimulationJob;
+use App\Jobs\SendBroadcastJob;
 use App\Models\Bookmark;
 use App\Models\Category;
 use App\Models\Comment;
@@ -30,6 +31,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -337,8 +339,9 @@ class StudioController extends Controller
         }
 
         // Sync tags async
-        if ($request->has('tags')) {
-            ProcessTagsJob::dispatch($simulation->id, $request->input('tags', ''));
+        $tagString = $request->input('tags');
+        if (filled($tagString)) {
+            ProcessTagsJob::dispatch($simulation->id, $tagString);
         }
 
         return redirect()->route('studio.simulations')
@@ -681,6 +684,66 @@ class StudioController extends Controller
             ->paginate(20);
 
         return view('studio.followers', compact('followers'));
+    }
+
+    /**
+     * Show the broadcast message form.
+     */
+    public function showBroadcastForm(): View
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        $followerCount = Follow::where('followable_id', $user->id)
+            ->where('followable_type', User::class)
+            ->count();
+
+        // Check rate limit — max 1 broadcast per hour
+        $rateLimitKey = 'broadcast:'.$user->id;
+        $isRateLimited = RateLimiter::tooManyAttempts($rateLimitKey, 1);
+        $retryAfter = $isRateLimited ? RateLimiter::availableIn($rateLimitKey) : 0;
+
+        return view('studio.broadcast', compact('user', 'followerCount', 'isRateLimited', 'retryAfter'));
+    }
+
+    /**
+     * Send a broadcast message to all followers.
+     */
+    public function sendBroadcast(Request $request): RedirectResponse
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        $followerCount = Follow::where('followable_id', $user->id)
+            ->where('followable_type', User::class)
+            ->count();
+
+        if ($followerCount === 0) {
+            return redirect()->route('studio.followers.broadcast')
+                ->with('error', 'Anda belum memiliki followers.');
+        }
+
+        // Rate limit: max 1 broadcast per hour
+        $rateLimitKey = 'broadcast:'.$user->id;
+
+        if (RateLimiter::tooManyAttempts($rateLimitKey, 1)) {
+            $retryAfter = RateLimiter::availableIn($rateLimitKey);
+
+            return redirect()->route('studio.followers.broadcast')
+                ->with('error', "Anda baru bisa mengirim broadcast lagi dalam {$retryAfter} detik.");
+        }
+
+        $validated = $request->validate([
+            'message' => ['required', 'string', 'max:2000'],
+        ]);
+
+        RateLimiter::hit($rateLimitKey, 3600);
+
+        // Dispatch async job to send broadcast to all followers
+        SendBroadcastJob::dispatch($user->id, $validated['message']);
+
+        return redirect()->route('studio.followers.broadcast')
+            ->with('success', "Pesan broadcast berhasil dikirim ke {$followerCount} followers! Pesan akan dikirim secara async.");
     }
 
     // ========== Settings ==========

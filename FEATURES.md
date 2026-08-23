@@ -303,7 +303,7 @@ simulation.zip
 ### E. Followers
 *   Daftar pengguna yang mengikuti kreator.
 *   Informasi: Nama, Foto Profil, Tanggal Follow, Jumlah Collection yang disimpan.
-*   Kreator dapat mengirim **pesan broadcast** (notifikasi massal) ke semua followers saat ada simulasi baru.
+*   Kreator dapat mengirim **pesan broadcast** (notifikasi massal) ke semua followers. Pesan diproses secara async melalui queue [`SendBroadcastJob`](app/Jobs/SendBroadcastJob.php) dan dikirim sebagai [`BroadcastNotification`](app/Notifications/BroadcastNotification.php). Dilindungi rate limit `broadcast` (maks 1 per jam).
 
 ### F. Pengaturan Studio (Settings)
 *   **Profil Kreator**: Mengubah foto, nama, bio, dan tautan media sosial.
@@ -1731,13 +1731,15 @@ resources/
     └── app.js
 
 routes/
-├── web.php
-├── auth.php
-├── studio.php
-├── admin.php
-├── api.php
-└── console.php
+├── web.php              # Routes utama user side (di-load via bootstrap/app.php)
+├── auth.php             # Routes autentikasi (require dari web.php)
+├── studio.php           # Routes Simulation Studio/creator (require dari web.php)
+├── admin.php            # Routes admin panel (require dari web.php)
+├── api.php              # Routes API publik + ad tracking (require dari web.php)
+└── console.php          # Routes artisan console
 ```
+
+> **Route Splitting**: `web.php` berisi semua routes user side. Routes Studio, Admin, API, dan Auth dipisah ke file terpisah dan di-load menggunakan `require` di akhir `web.php`.
 
 ---
 
@@ -1937,15 +1939,16 @@ Superadmin dan Admin dapat berfungsi ganda sebagai Creator dan User:
 *   Content Security Policy (CSP) header diaktifkan untuk iframe sandboxing.
 
 ### Rate Limiting
-| Endpoint | Batas |
-|:---|:---|
-| Login | 5 request / 60 detik / IP |
-| Register | 3 request / 30 detik / IP |
-| Comment | 10 request / 60 detik / user |
-| Rating | 5 request / 60 detik / user |
-| Reaction | 20 request / 60 detik / user |
-| Search | 30 request / 60 detik / IP |
-| API (authenticated) | 60 request / menit / API key |
+Rate limiters dikonfigurasi di [`AppServiceProvider`](app/Providers/AppServiceProvider.php) dan diterapkan melalui middleware `throttle:{limiter}`.
+
+| Limiter | Batas | Key By | Penggunaan |
+|:---|:---|:---|:---|
+| `api` | 60 request / menit | user ID atau IP | API publik (`throttle:api`) |
+| `login` | 5 request / menit | email | Form login (`throttle:login`) |
+| `comment` | 10 request / menit | user ID atau IP | Kirim komentar (`throttle:comment`) |
+| `search` | 30 request / menit | user ID atau IP | Pencarian (`throttle:search`) |
+| `action` | 30 request / menit | user ID atau IP | Aksi interaktif (bookmark, favorite, rating, dll) (`throttle:action`) |
+| `broadcast` | 1 request / jam | user ID atau IP | Kirim broadcast ke followers (`throttle:broadcast`) |
 
 ---
 
@@ -2842,6 +2845,19 @@ $table->fullText(['title', 'description']); // Full-text search
 ---
 
 ## Changelog (Quality Improvements)
+
+### v14.0 — Architecture, Security & Creator Tools — 2026-08-22
+
+| Perubahan | Detail | File |
+|:---|:---|:---|
+| **Route Splitting** | Routes web.php dipecah menjadi file terpisah: `web.php` (user), `studio.php` (creator), `admin.php` (admin), `api.php` (API publik). Setiap file di-load via `require` di akhir `web.php`. | [`routes/web.php`](routes/web.php), [`routes/studio.php`](routes/studio.php), [`routes/admin.php`](routes/admin.php), [`routes/api.php`](routes/api.php) |
+| **Rate Limiting (6 Limiters)** | 6 rate limiters dikonfigurasi di AppServiceProvider: `api` (60/menit), `login` (5/menit), `comment` (10/menit), `search` (30/menit), `action` (30/menit), `broadcast` (1/jam). | [`AppServiceProvider.php`](app/Providers/AppServiceProvider.php) |
+| **Middleware: TrackPlayHistory** | Middleware baru untuk mencatat riwayat bermain saat simulasi dijalankan. Mencatat play_count, durasi sesi, dan update daily metrics secara async. | [`TrackPlayHistory.php`](app/Http/Middleware/TrackPlayHistory.php) |
+| **Middleware: IncrementViewCount** | Middleware baru untuk mencatat view saat halaman detail dibuka. Deduplikasi 5 menit per user/guest untuk mencegah double-counting. | [`IncrementViewCount.php`](app/Http/Middleware/IncrementViewCount.php) |
+| **Play History Tab** | Tab "Riwayat Bermain" di profil pengguna menampilkan daftar simulasi yang pernah dimainkan, diurutkan berdasarkan waktu terakhir. | [`user-profile/index.blade.php`](resources/views/user-profile/index.blade.php) |
+| **Creator Broadcast** | Kreator dapat mengirim pesan broadcast (notifikasi massal) ke semua followers. Diproses secara async melalui queue (`SendBroadcastJob`). Dilindungi rate limit `broadcast` (1/jam). | [`SendBroadcastJob.php`](app/Jobs/SendBroadcastJob.php), [`BroadcastNotification.php`](app/Notifications/BroadcastNotification.php), [`StudioController.php`](app/Http/Controllers/StudioController.php) |
+| **Bug Fix: ProcessTagsJob nullable** | `$tagString` parameter di `ProcessTagsJob` diubah menjadi nullable (`?string $tagString = null`). Menangani kasus simulasi tanpa tag. | [`ProcessTagsJob.php`](app/Jobs/ProcessTagsJob.php) |
+| **Tailwind CSS Conflict Fix** | Menghapus konflik `@tailwindcss/vite` yang menyebabkan build error. Menggunakan Tailwind CSS 3 via PostCSS (bukan Vite plugin). | [`package.json`](package.json) |
 
 ### v13.0 — Accessibility & UX Improvements — 2026-08-21
 

@@ -1,3 +1,140 @@
+# NotEDs — Project Context
+
+## Overview
+
+NotEDs adalah **Interactive Experience Platform** — platform distribusi simulasi interaktif edukasi dengan pola interaksi seperti YouTube. Bukan LMS atau perpustakaan digital konvensional.
+
+**Tagline**: *Rasakan ilmunya.*
+
+## Tech Stack
+
+| Layer | Technology | Version |
+|:---|:---|:---|
+| **Backend** | Laravel | v13 (PHP 8.4) |
+| **Frontend** | Tailwind CSS + Alpine.js | v3 / v3 |
+| **Build Tool** | Vite | v8 |
+| **Database** | SQLite (dev) / MySQL (prod) | — |
+| **Auth** | Laravel Breeze + Socialite (Google OAuth) | v2 / v5 |
+| **Testing** | Pest | v4 |
+| **Deployment** | VPS + `deploy.sh` / `update.sh` | — |
+| **Code Style** | Laravel Pint | v1 |
+| **Queue** | Laravel Queue (database driver) | — |
+
+## Project Structure
+
+```
+app/
+├── Console/Commands/        # Artisan commands (BackfillThumbnail, CalculatePlayRevenue, etc.)
+├── Http/
+│   ├── Controllers/
+│   │   ├── Admin/           # Admin panel controllers (20+ controllers)
+│   │   ├── Api/             # REST API controllers
+│   │   ├── Auth/            # Auth controllers (Breeze + Socialite)
+│   │   └── *.php            # User-side controllers
+│   ├── Middleware/           # CheckRole, TrackPlayHistory, IncrementViewCount
+│   └── Requests/            # Form request validation
+├── Jobs/                    # Queue jobs (ProcessTags, SendBroadcast, ResizeThumbnail, etc.)
+├── Models/                  # 40+ Eloquent models
+├── Notifications/           # BroadcastNotification
+├── Observers/               # SimulationObserver
+├── Providers/               # AppServiceProvider (rate limiting, observers)
+├── Services/                # Business logic services (20+ services)
+│   └── Builder/             # Experience Builder components
+└── View/                    # View components & composers
+
+routes/
+├── web.php                  # User side routes (beranda, explore, simulasi, profil)
+├── studio.php               # Creator/Studio routes (CRUD, analytics, broadcast)
+├── admin.php                # Admin panel routes (moderasi, users, ads, SEO)
+├── api.php                  # Public REST API + ad tracking
+├── auth.php                 # Authentication routes (login, register, OAuth)
+└── console.php              # Artisan console routes
+
+resources/views/
+├── layouts/                 # app.blade.php, studio layouts, guest.blade.php
+├── components/              # Reusable Blade components (30+)
+├── simulations/             # Simulation detail, explore
+├── studio/                  # Studio dashboard, followers, broadcast
+├── user-profile/            # User profile with tabs
+├── admin/                   # Admin panel views
+└── ...
+
+config/
+├── midtrans.php             # Payment gateway config
+└── ...
+```
+
+## Route Structure (Split)
+
+Routes dipecah ke file terpisah untuk maintainability. Semua di-load via `require` di akhir [`web.php`](routes/web.php):
+
+| File | Prefix | Middleware | Kegunaan |
+|:---|:---|:---|:---|
+| [`web.php`](routes/web.php) | `/` | web | User side (beranda, explore, simulasi, profil, collections, marketplace, forum) |
+| [`studio.php`](routes/studio.php) | `/studio` | auth, verified | Creator dashboard, CRUD simulasi, komentar, followers, broadcast |
+| [`admin.php`](routes/admin.php) | `/admin` | auth, role:superadmin,admin | Admin panel (moderasi, users, ads, SEO, analytics) |
+| [`api.php`](routes/api.php) | `/api` | throttle:api | Public REST API + ad tracking |
+| [`auth.php`](routes/auth.php) | `/` | guest | Login, register, password reset, OAuth |
+
+## Rate Limiting
+
+Dikonfigurasi di [`AppServiceProvider`](app/Providers/AppServiceProvider.php):
+
+| Limiter | Batas | Digunakan untuk |
+|:---|:---|:---|
+| `api` | 60/menit | API publik |
+| `login` | 5/menit | Form login |
+| `comment` | 10/menit | Kirim komentar |
+| `search` | 30/menit | Pencarian |
+| `action` | 30/menit | Bookmark, favorite, rating, dll |
+| `broadcast` | 1/jam | Kirim broadcast ke followers |
+
+## Key Middleware
+
+| Alias | Class | Fungsi |
+|:---|:---|:---|
+| `role` | [`CheckRole`](app/Http/Middleware/CheckRole.php) | Cek role pengguna (superadmin, admin, creator, user) |
+| `track.play` | [`TrackPlayHistory`](app/Http/Middleware/TrackPlayHistory.php) | Catat riwayat bermain + increment play_count |
+| `track.view` | [`IncrementViewCount`](app/Http/Middleware/IncrementViewCount.php) | Catat view dengan deduplikasi 5 menit |
+
+## Key Files
+
+| File | Kegunaan |
+|:---|:---|
+| [`bootstrap/app.php`](bootstrap/app.php) | Middleware registration, routing config |
+| [`app/Providers/AppServiceProvider.php`](app/Providers/AppServiceProvider.php) | Rate limiting, observers, service registration |
+| [`app/Jobs/SendBroadcastJob.php`](app/Jobs/SendBroadcastJob.php) | Async broadcast ke followers |
+| [`app/Jobs/ProcessTagsJob.php`](app/Jobs/ProcessTagsJob.php) | Proses tag simulasi (nullable $tagString) |
+| [`app/Services/`](app/Services/) | 20+ service classes untuk business logic |
+| [`deploy.sh`](deploy.sh) | Script deployment ke VPS |
+| [`update.sh`](update.sh) | Script incremental update di production |
+
+## Coding Conventions
+
+- **PHP 8.4** dengan constructor property promotion
+- **PascalCase** untuk enum keys
+- **Curly braces** untuk semua control structures
+- **PHPDoc blocks** lebih disukai dari inline comments
+- Gunakan `php artisan make:` untuk membuat file baru
+- Jalankan `vendor/bin/pint --dirty --format agent` setelah modifikasi PHP
+- Gunakan `php artisan test --compact` untuk menjalankan test
+- Route names menggunakan dot notation: `studio.simulations.create`, `admin.users.index`
+- View components menggunakan `<x-kebab-case>` syntax
+
+## Database
+
+40+ tabel. Tabel inti: `users`, `simulations`, `comments`, `ratings`, `reactions`, `bookmarks`, `favorites`, `play_history`, `follows`, `collections`, `notifications`, `badges`, `tags`, `platform_ads`, `creator_ads`, `creator_reputation`.
+
+Lihat [`FEATURES.md`](FEATURES.md) untuk struktur database lengkap.
+
+## Deployment
+
+- **Dev**: Laravel Herd (`https://noteds-simulation.test`)
+- **Production**: VPS dengan `deploy.sh` (fresh) atau `update.sh` (incremental)
+- **Queue**: Database driver, restart via `php artisan queue:restart`
+
+---
+
 <laravel-boost-guidelines>
 === foundation rules ===
 

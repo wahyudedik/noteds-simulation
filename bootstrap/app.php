@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Middleware\CheckRole;
+use App\Http\Middleware\IncrementViewCount;
+use App\Http\Middleware\TrackPlayHistory;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -15,6 +17,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'role' => CheckRole::class,
+            'track.play' => TrackPlayHistory::class,
+            'track.view' => IncrementViewCount::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -11,7 +11,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -348,27 +347,6 @@ class SimulationController extends Controller
             }])
             ->firstOrFail();
 
-        // Increment view count with deduplication:
-        // - Logged-in users: keyed by user ID (survives session expiry)
-        // - Guests: keyed by IP hash
-        // Cooldown: 5 minutes between duplicate views
-        $cooldownMinutes = 5;
-        if (Auth::check()) {
-            $viewedKey = 'sim_viewed_user_'.Auth::id().'_'.$simulation->id;
-        } else {
-            $viewedKey = 'sim_viewed_ip_'.md5($request->ip()).'_'.$simulation->id;
-        }
-
-        $lastViewed = session($viewedKey);
-        if (! $lastViewed || now()->diffInMinutes($lastViewed) > $cooldownMinutes) {
-            $simulation->increment('view_count');
-            session()->put($viewedKey, now());
-
-            // Track traffic source
-            $source = $this->detectTrafficSource($request);
-            $this->trackTrafficSource($simulation->id, $source, 'view');
-        }
-
         // Load comments (top-level only, with replies)
         $comments = $simulation->comments()
             ->topLevel()
@@ -438,35 +416,9 @@ class SimulationController extends Controller
             ->where('slug', $slug)
             ->firstOrFail();
 
-        // Deduplication: only count 1 play per 30 seconds per session
-        $playKey = 'sim_played_'.$simulation->id;
-        $lastPlayed = session($playKey);
-        $cooldownSeconds = 30;
-
-        if (! $lastPlayed || now()->diffInSeconds($lastPlayed) > $cooldownSeconds) {
-            $simulation->increment('play_count');
-            session()->put($playKey, now());
-
-            // Track traffic source for play
-            $source = $this->detectTrafficSource($request);
-            $this->trackTrafficSource($simulation->id, $source, 'play');
-        }
-
-        // Record play history for authenticated users
+        // Gamification: award play points + check badges for authenticated users
         $user = Auth::user();
         if ($user instanceof User) {
-            PlayHistory::updateOrCreate(
-                [
-                    'user_id' => $user->id,
-                    'simulation_id' => $simulation->id,
-                ],
-                [
-                    'duration_seconds' => 0,
-                    'completed' => false,
-                ]
-            );
-
-            // Gamification: award play points + check badges
             $gamification = app(GamificationService::class);
             $gamification->awardPoints($user, 'play', 'Memainkan: '.$simulation->title);
             $gamification->checkBadges($user);
@@ -724,54 +676,5 @@ class SimulationController extends Controller
             ->appends(['sort' => $sort]);
 
         return view('simulations.category', compact('simulations', 'category', 'sort'));
-    }
-
-    /**
-     * Detect traffic source from request headers.
-     */
-    private function detectTrafficSource(Request $request): string
-    {
-        $referer = $request->header('referer', '');
-        $path = $request->path();
-
-        // Check if accessed via embed
-        if (str_contains($path, 'embed')) {
-            return 'embed';
-        }
-
-        // Check referer for search engines
-        if (preg_match('/google\.|bing\.|yahoo\.|duckduckgo\./i', $referer)) {
-            return 'search';
-        }
-
-        // Check referer for social media
-        if (preg_match('/facebook\.|twitter\.|x\.com|instagram\.|linkedin\.|reddit\.|t\.me|wa\.me|web\.whatsapp/i', $referer)) {
-            return 'social';
-        }
-
-        // Check if there's a referer (referral from another site)
-        if (! empty($referer) && ! str_contains($referer, $request->getHost())) {
-            return 'referral';
-        }
-
-        return 'direct';
-    }
-
-    /**
-     * Track a traffic source event.
-     */
-    private function trackTrafficSource(int $simulationId, string $source, string $metricType): void
-    {
-        DB::table('traffic_sources')->updateOrInsert(
-            [
-                'simulation_id' => $simulationId,
-                'source' => $source,
-                'metric_type' => $metricType,
-                'date' => now()->toDateString(),
-            ],
-            [
-                'count' => DB::raw('COALESCE(`count`, 0) + 1'),
-            ]
-        );
     }
 }
