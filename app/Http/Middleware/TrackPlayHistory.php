@@ -4,7 +4,6 @@ namespace App\Http\Middleware;
 
 use App\Models\PlayHistory;
 use App\Models\Simulation;
-use App\Models\SimulationAnalytic;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
@@ -110,13 +109,14 @@ class TrackPlayHistory
      */
     private function incrementDailyAnalytics(int $simulationId): void
     {
-        SimulationAnalytic::updateOrCreate(
+        DB::table('simulation_analytics')->updateOrInsert(
             [
                 'simulation_id' => $simulationId,
                 'date' => now()->toDateString(),
             ],
             [
                 'plays' => DB::raw('plays + 1'),
+                'updated_at' => now(),
             ]
         );
     }

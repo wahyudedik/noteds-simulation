@@ -3,7 +3,6 @@
 namespace App\Http\Middleware;
 
 use App\Models\Simulation;
-use App\Models\SimulationAnalytic;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -99,13 +98,14 @@ class IncrementViewCount
      */
     private function incrementDailyAnalytics(int $simulationId): void
     {
-        SimulationAnalytic::updateOrCreate(
+        DB::table('simulation_analytics')->updateOrInsert(
             [
                 'simulation_id' => $simulationId,
                 'date' => now()->toDateString(),
             ],
             [
                 'views' => DB::raw('views + 1'),
+                'updated_at' => now(),
             ]
         );
     }
