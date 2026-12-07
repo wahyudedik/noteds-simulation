@@ -433,49 +433,86 @@ echo ""
 # Step 16: Reload PHP-FPM (flush opcache)
 # Tanpa reload, opcache PHP bisa tetap menyajikan bytecode lama sehingga
 # kelas/file PHP baru (service, command, controller) terlihat "tidak ada".
+#
+# PENTING: pemilihan FPM harus version-aware. Server aaPanel/BT Panel sering
+# punya banyak versi PHP terpasang (php-fpm-72, php-fpm-74, php-fpm-84, ...).
+# Me-reload init script pertama yang ditemukan bisa me-reload versi PHP yang
+# salah, sehingga opcache PHP aplikasi TIDAK ter-flush.
 info "Step 16: Reloading PHP-FPM..."
 PHP_FPM_RELOADED=false
 PHP_VERSION_SHORT=$(echo "$PHP_VERSION" | cut -d. -f1,2)
+PHP_VERSION_COMPACT=$(printf '%s' "$PHP_VERSION_SHORT" | tr -d '.')
+PHP_FPM_SERVICE=""
 
-# 1) aaPanel style init script: /etc/init.d/php-fpm-84
-for init_script in /etc/init.d/php-fpm-*; do
-    [ -x "$init_script" ] || continue
-    if "$init_script" reload >/dev/null 2>&1; then
-        success "PHP-FPM reloaded via $(basename "$init_script")."
+# 1) aaPanel/BT Panel init script yang versinya PERSIS cocok: /etc/init.d/php-fpm-84
+FPM_INIT_SCRIPT="/etc/init.d/php-fpm-${PHP_VERSION_COMPACT}"
+if [ -x "$FPM_INIT_SCRIPT" ]; then
+    if "$FPM_INIT_SCRIPT" reload >/dev/null 2>&1; then
+        PHP_FPM_SERVICE="php-fpm-${PHP_VERSION_COMPACT}"
         PHP_FPM_RELOADED=true
-        break
     fi
-done
+fi
 
-# 2) systemd unit: php8.4-fpm / php-fpm
+# 2) systemd unit yang versinya cocok: php8.4-fpm (reload, fallback restart)
 if [ "$PHP_FPM_RELOADED" = false ] && command -v systemctl >/dev/null 2>&1; then
-    FPM_UNIT=""
-    for unit in "php${PHP_VERSION_SHORT}-fpm" php-fpm; do
-        # Cek unit .service ada DAN sedang aktif sebelum reload
-        if systemctl list-unit-files "${unit}.service" >/dev/null 2>&1 && \
-           systemctl is-active --quiet "${unit}.service" 2>/dev/null; then
-            FPM_UNIT="$unit"
-            break
-        fi
-    done
-    if [ -n "$FPM_UNIT" ]; then
-        if systemctl reload "$FPM_UNIT" >/dev/null 2>&1 || systemctl restart "$FPM_UNIT" >/dev/null 2>&1; then
-            success "PHP-FPM reloaded via systemctl (${FPM_UNIT})."
+    FPM_UNIT="php${PHP_VERSION_SHORT}-fpm"
+    # Cek unit .service ada DAN sedang aktif sebelum reload
+    if systemctl list-unit-files "${FPM_UNIT}.service" >/dev/null 2>&1 && \
+       systemctl is-active --quiet "${FPM_UNIT}.service" 2>/dev/null; then
+        if systemctl reload "${FPM_UNIT}" >/dev/null 2>&1 || systemctl restart "${FPM_UNIT}" >/dev/null 2>&1; then
+            PHP_FPM_SERVICE="$FPM_UNIT"
             PHP_FPM_RELOADED=true
         fi
     fi
 fi
 
-# 3) Fallback: reload php-fpm service via service command
+# 3) Generic php-fpm: systemd (php-fpm.service) lalu `service` command
+if [ "$PHP_FPM_RELOADED" = false ] && command -v systemctl >/dev/null 2>&1; then
+    if systemctl list-unit-files "php-fpm.service" >/dev/null 2>&1 && \
+       systemctl is-active --quiet "php-fpm.service" 2>/dev/null; then
+        if systemctl reload php-fpm >/dev/null 2>&1 || systemctl restart php-fpm >/dev/null 2>&1; then
+            PHP_FPM_SERVICE="php-fpm"
+            PHP_FPM_RELOADED=true
+        fi
+    fi
+fi
 if [ "$PHP_FPM_RELOADED" = false ] && command -v service >/dev/null 2>&1; then
-    if service php-fpm reload >/dev/null 2>&1 || service "php${PHP_VERSION_SHORT}-fpm" reload >/dev/null 2>&1; then
-        success "PHP-FPM reloaded via service."
+    if service php-fpm reload >/dev/null 2>&1; then
+        PHP_FPM_SERVICE="php-fpm"
+        PHP_FPM_RELOADED=true
+    elif service "php${PHP_VERSION_SHORT}-fpm" reload >/dev/null 2>&1; then
+        PHP_FPM_SERVICE="php${PHP_VERSION_SHORT}-fpm"
         PHP_FPM_RELOADED=true
     fi
 fi
 
+# 4) LAST RESORT: sapu init script lain. Versinya bisa saja tidak cocok
+#    dengan PHP aplikasi, jadi selalu diberi peringatan eksplisit.
 if [ "$PHP_FPM_RELOADED" = false ]; then
-    warn "PHP-FPM tidak bisa di-reload otomatis. Jalankan manual: 'systemctl reload php${PHP_VERSION_SHORT}-fpm'."
+    for init_script in /etc/init.d/php-fpm-*; do
+        [ -x "$init_script" ] || continue
+        FPM_INIT_NAME=$(basename "$init_script")
+        warn "Mencoba init script ${FPM_INIT_NAME} sebagai last resort — versinya mungkin TIDAK cocok dengan PHP aplikasi (${PHP_VERSION_SHORT})."
+        if "$init_script" reload >/dev/null 2>&1; then
+            PHP_FPM_SERVICE="$FPM_INIT_NAME"
+            PHP_FPM_RELOADED=true
+            break
+        fi
+    done
+fi
+
+if [ "$PHP_FPM_RELOADED" = false ]; then
+    warn "PHP-FPM tidak bisa di-reload otomatis. Jalankan manual: 'systemctl reload php${PHP_VERSION_SHORT}-fpm' atau '/etc/init.d/php-fpm-${PHP_VERSION_COMPACT} reload'."
+else
+    # Verifikasi kecocokan versi antara service yang di-reload dan PHP aplikasi
+    FPM_SERVICE_VERSION=$(printf '%s' "$PHP_FPM_SERVICE" | grep -oE '[0-9]+(\.[0-9]+)?' | head -n 1 || true)
+    if [ -z "$FPM_SERVICE_VERSION" ] || \
+       [ "$FPM_SERVICE_VERSION" = "$PHP_VERSION_COMPACT" ] || \
+       [ "$FPM_SERVICE_VERSION" = "$PHP_VERSION_SHORT" ]; then
+        success "PHP-FPM reloaded via ${PHP_FPM_SERVICE} (PHP ${PHP_VERSION_SHORT}) — opcache flushed."
+    else
+        warn "PHP-FPM yang di-reload (${PHP_FPM_SERVICE}) tidak sesuai versi PHP aplikasi (${PHP_VERSION_SHORT}). Jalankan manual: 'systemctl reload php${PHP_VERSION_SHORT}-fpm' atau '/etc/init.d/php-fpm-${PHP_VERSION_COMPACT} reload' untuk memastikan opcache PHP aplikasi ter-flush."
+    fi
 fi
 echo ""
 

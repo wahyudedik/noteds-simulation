@@ -76,6 +76,61 @@ it('reload PHP-FPM untuk flush opcache', function () {
         ->and($script)->toContain('PHP_VERSION_SHORT');
 });
 
+it('memilih PHP-FPM berdasarkan versi PHP aplikasi, bukan init script pertama', function () {
+    $script = updateScriptContents();
+
+    // Versi kompak (8.4 -> 84) harus dipakai untuk menyusun nama init script aaPanel
+    expect($script)->toContain('PHP_VERSION_COMPACT')
+        ->and($script)->toContain('PHP_VERSION_COMPACT=$(printf \'%s\' "$PHP_VERSION_SHORT" | tr -d \'.\')')
+        ->and($script)->toContain('FPM_INIT_SCRIPT="/etc/init.d/php-fpm-${PHP_VERSION_COMPACT}"');
+
+    // Urutan wajib: init script versi-spesifik dipakai SEBELUM loop generik
+    // `php-fpm-*` (loop generik hanya boleh sebagai last resort).
+    $versionSpecificPosition = strpos($script, 'PHP_VERSION_COMPACT');
+    $genericLoopPosition = strpos($script, '/etc/init.d/php-fpm-*');
+
+    expect($versionSpecificPosition)->not->toBeFalse()
+        ->and($genericLoopPosition)->not->toBeFalse()
+        ->and($versionSpecificPosition)->toBeLessThan($genericLoopPosition);
+
+    // Harus ada peringatan eksplisit saat terpaksa memakai init script generik
+    expect($script)->toContain('sebagai last resort')
+        ->and($script)->toContain('versinya mungkin TIDAK cocok dengan PHP aplikasi');
+});
+
+it('melaporkan service PHP-FPM yang dipakai beserta verifikasi versinya', function () {
+    $script = updateScriptContents();
+
+    // Nama service yang berhasil disimpan agar bisa dilaporkan di log deploy
+    expect($script)->toContain('PHP_FPM_SERVICE="php-fpm-${PHP_VERSION_COMPACT}"')
+        ->and($script)->toContain('PHP_FPM_SERVICE="$FPM_UNIT"');
+
+    // Pesan success wajib menyebut service + versi PHP aplikasi
+    expect($script)->toContain('PHP-FPM reloaded via ${PHP_FPM_SERVICE} (PHP ${PHP_VERSION_SHORT})');
+
+    // Peringatan bila service yang di-reload beda versi dengan PHP aplikasi
+    expect($script)->toContain('tidak sesuai versi PHP aplikasi')
+        ->and($script)->toContain('Jalankan manual:');
+});
+
+it('menerapkan pemilihan PHP-FPM version-aware yang sama pada deploy.sh', function () {
+    $script = deploymentScriptContents('deploy.sh');
+
+    expect($script)->toContain('PHP_VERSION_COMPACT')
+        ->and($script)->toContain('FPM_INIT_SCRIPT="/etc/init.d/php-fpm-${PHP_VERSION_COMPACT}"')
+        ->and($script)->toContain('PHP_FPM_SERVICE')
+        ->and($script)->toContain('tidak sesuai versi PHP aplikasi')
+        ->and($script)->toContain('sebagai last resort');
+
+    // deploy.sh juga tidak boleh memakai loop generik sebelum versi spesifik
+    $versionSpecificPosition = strpos($script, 'PHP_VERSION_COMPACT');
+    $genericLoopPosition = strpos($script, '/etc/init.d/php-fpm-*');
+
+    expect($versionSpecificPosition)->not->toBeFalse()
+        ->and($genericLoopPosition)->not->toBeFalse()
+        ->and($versionSpecificPosition)->toBeLessThan($genericLoopPosition);
+});
+
 it('memberi tahu bila perubahan lokal di-stash saat pull', function () {
     $script = updateScriptContents();
 
