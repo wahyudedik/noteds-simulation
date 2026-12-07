@@ -15,13 +15,21 @@
 # 2. Install/update composer dependencies
 # 3. Environment setup (.env check)
 # 4. Clear old cache
-# 5. Run pending migrations
-# 6. Build frontend assets
-# 7. Fix ownership & permissions
-# 8. Rebuild cache
-# 9. Generate sitemap
-# 10. Restart queue worker
-# 11. Final health check
+# 5. Backup database (hanya bila ada migrasi pending)
+# 6. Run pending migrations
+# 7. Seed superadmin (non-critical)
+# 8. Storage link
+# 9. Build frontend assets (fatal bila gagal)
+# 10. Fix ownership & permissions
+# 11. Rebuild cache
+# 12. Generate sitemap
+# 13. Fix ownership after cache
+# 14. Restart queue worker
+# 15. Backfill thumbnail variants
+# 16. Reload PHP-FPM / opcache
+# 17. Deploy nginx performance config
+# 18. Final cache clear & warm
+# 19. Final health check
 # ============================================================
 
 # Exit on error — tapi setiap critical step punya handler sendiri
@@ -61,6 +69,9 @@ success() {
 
 # Allow composer to run as root (common on VPS)
 export COMPOSER_ALLOW_SUPERUSER=1
+
+# Jangan pernah menggantung menunggu prompt kredensial git saat pull
+export GIT_TERMINAL_PROMPT=0
 
 # ============================================================
 # Auto-detect PHP binary (aaPanel / custom PHP builds)
@@ -186,8 +197,14 @@ echo ""
 # ============================================================
 info "Step 2: Pulling latest code..."
 
-# Stash local changes before pull
+# Stash local changes before pull (dicatat agar bisa diingatkan di akhir)
+STASH_REF_BEFORE=$(git rev-parse -q --verify refs/stash 2>/dev/null || echo "")
 git stash 2>/dev/null || true
+STASH_REF_AFTER=$(git rev-parse -q --verify refs/stash 2>/dev/null || echo "")
+STASH_CREATED=false
+if [ -n "$STASH_REF_AFTER" ] && [ "$STASH_REF_BEFORE" != "$STASH_REF_AFTER" ]; then
+    STASH_CREATED=true
+fi
 
 # Detect default branch
 DEFAULT_BRANCH=$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's@^refs/remotes/origin/@@')
@@ -209,6 +226,10 @@ git pull origin "$DEFAULT_BRANCH" 2>&1 || {
     git reset --hard "origin/$DEFAULT_BRANCH" 2>&1 || error_exit "Git pull GAGAL total."
 }
 success "Code updated dari branch: ${DEFAULT_BRANCH}"
+
+if [ "$STASH_CREATED" = true ]; then
+    warn "Perubahan lokal di-stash. Tinjau 'git stash list' lalu terapkan manual dengan 'git stash pop' bila masih diperlukan."
+fi
 
 # Re-exec if update.sh was updated by git pull
 UPDATE_SCRIPT_HASH_AFTER=$(md5sum "$0" 2>/dev/null | awk '{print $1}')
@@ -261,17 +282,103 @@ success "Cache cleared."
 echo ""
 
 # ============================================================
-# Step 6: Run pending migrations
+# Step 6: Backup database sebelum migrasi
 # ============================================================
-info "Step 6: Running migrations..."
-MIGRATION_OUTPUT=$(php artisan migrate --force --no-interaction 2>&1)
-MIGRATION_EXIT=$?
+info "Step 6: Backing up database before migration..."
 
-if [ $MIGRATION_EXIT -ne 0 ]; then
+BACKUP_DIR="storage/backups"
+BACKUP_KEEP=5
+mkdir -p "$BACKUP_DIR" 2>/dev/null || true
+
+# Baca nilai .env: buang kutip, karakter CR (file CRLF) dan spasi di ujung
+env_value() {
+    grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '\r' | sed -e 's/[[:space:]]*$//'
+}
+
+DB_DRIVER=$(env_value DB_CONNECTION)
+DB_DRIVER=${DB_DRIVER:-sqlite}
+
+# Backup hanya diperlukan bila memang ada migrasi yang akan dijalankan
+MIGRATION_STATUS=$(php artisan migrate:status --no-interaction 2>/dev/null || true)
+if [ -z "$MIGRATION_STATUS" ]; then
+    warn "Status migrasi tidak bisa dibaca - backup tetap dibuat untuk keamanan."
+elif echo "$MIGRATION_STATUS" | grep -qi "pending"; then
+    info "  Migrasi pending terdeteksi - membuat backup..."
+else
+    info "  Tidak ada migrasi pending - backup dilewati."
+    DB_DRIVER="skip"
+fi
+
+case "$DB_DRIVER" in
+    mysql|mariadb)
+        if ! command -v mysqldump >/dev/null 2>&1; then
+            warn "mysqldump tidak tersedia. Backup database DILEWATI - buat backup manual sebelum migrasi!"
+        else
+            DB_HOST=$(env_value DB_HOST)
+            DB_PORT=$(env_value DB_PORT)
+            DB_DATABASE=$(env_value DB_DATABASE)
+            DB_USERNAME=$(env_value DB_USERNAME)
+            DB_PASSWORD=$(env_value DB_PASSWORD)
+            DB_HOST=${DB_HOST:-127.0.0.1}
+            DB_PORT=${DB_PORT:-3306}
+            DB_USERNAME=${DB_USERNAME:-root}
+
+            BACKUP_BASE="${BACKUP_DIR}/pre-migrate-$(date +%Y%m%d-%H%M%S)"
+            # MYSQL_PWD dipakai agar password tidak muncul di process list (ps)
+            if MYSQL_PWD="$DB_PASSWORD" mysqldump \
+                --single-transaction --quick --skip-lock-tables \
+                -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" "$DB_DATABASE" \
+                > "${BACKUP_BASE}.sql" 2> "${BACKUP_BASE}.err"; then
+                if gzip -f "${BACKUP_BASE}.sql" 2>/dev/null && [ -s "${BACKUP_BASE}.sql.gz" ]; then
+                    success "Backup database: ${BACKUP_BASE}.sql.gz"
+                    rm -f "${BACKUP_BASE}.err"
+                    # Simpan hanya N backup terakhir
+                    ls -1t "${BACKUP_DIR}"/pre-migrate-*.sql.gz 2>/dev/null | tail -n +$((BACKUP_KEEP + 1)) | xargs -r rm -f 2>/dev/null || true
+                else
+                    rm -f "${BACKUP_BASE}.sql" "${BACKUP_BASE}.sql.gz"
+                    warn "Kompresi backup gagal. Buat backup manual sebelum melanjutkan."
+                fi
+            else
+                warn "Backup database GAGAL: $(tail -1 "${BACKUP_BASE}.err" 2>/dev/null || echo 'unknown error')"
+                rm -f "${BACKUP_BASE}.sql"
+                warn "Dump parsial dihapus. Pastikan tersedia backup lain sebelum migrasi."
+            fi
+        fi
+        ;;
+    sqlite)
+        DB_SQLITE=$(env_value DB_DATABASE)
+        DB_SQLITE=${DB_SQLITE:-database/database.sqlite}
+        if [ -f "$DB_SQLITE" ]; then
+            BACKUP_FILE="${BACKUP_DIR}/pre-migrate-$(date +%Y%m%d-%H%M%S).sqlite"
+            if cp "$DB_SQLITE" "$BACKUP_FILE"; then
+                success "Backup SQLite: $BACKUP_FILE"
+                ls -1t "${BACKUP_DIR}"/pre-migrate-*.sqlite 2>/dev/null | tail -n +$((BACKUP_KEEP + 1)) | xargs -r rm -f 2>/dev/null || true
+            else
+                warn "Backup SQLite gagal."
+            fi
+        else
+            warn "File SQLite tidak ditemukan: ${DB_SQLITE} - backup dilewati."
+        fi
+        ;;
+    skip)
+        ;;
+    *)
+        warn "Driver database '${DB_DRIVER}' tidak dikenali - backup dilewati."
+        ;;
+esac
+echo ""
+
+# ============================================================
+# Step 7: Run pending migrations
+# ============================================================
+info "Step 7: Running migrations..."
+# Catatan: `set -e` + trap ERR mematikan script sebelum `$?` terbaca,
+# jadi status command WAJIB dicek dengan pola `if ! VAR=$(cmd)`.
+if ! MIGRATION_OUTPUT=$(php artisan migrate --force --no-interaction 2>&1); then
     echo -e "${RED}Migration output:${NC}"
     echo "$MIGRATION_OUTPUT"
     echo ""
-    error_exit "Migration GAGAL! Periksa output di atas."
+    error_exit "Migration GAGAL! Periksa output di atas (backup ada di ${BACKUP_DIR})."
 fi
 
 if echo "$MIGRATION_OUTPUT" | grep -q "Nothing to migrate"; then
@@ -284,13 +391,10 @@ fi
 echo ""
 
 # ============================================================
-# Step 7: Seed superadmin (non-critical)
+# Step 8: Seed superadmin (non-critical)
 # ============================================================
-info "Step 7: Running superadmin seeder..."
-SEEDER_OUTPUT=$(php artisan db:seed --class=SuperAdminSeeder --force --no-interaction 2>&1)
-SEEDER_EXIT=$?
-
-if [ $SEEDER_EXIT -ne 0 ]; then
+info "Step 8: Running superadmin seeder..."
+if ! SEEDER_OUTPUT=$(php artisan db:seed --class=SuperAdminSeeder --force --no-interaction 2>&1); then
     if echo "$SEEDER_OUTPUT" | grep -qi "already exists\|unique\|duplicate"; then
         success "SuperAdmin sudah ada, seeder skipped."
     else
@@ -302,24 +406,37 @@ fi
 echo ""
 
 # ============================================================
-# Step 8: Storage link
+# Step 9: Storage link
 # ============================================================
-info "Step 8: Ensuring storage link..."
+info "Step 9: Ensuring storage link..."
 php artisan storage:link --force 2>/dev/null || true
 success "Storage link ready."
 echo ""
 
 # ============================================================
-# Step 9: Build frontend assets
+# Step 10: Build frontend assets (fatal bila gagal)
 # ============================================================
-info "Step 9: Building frontend assets..."
+info "Step 10: Building frontend assets..."
 if [ -f "package.json" ]; then
     # Check if node_modules exists, if not install first
     if [ ! -d "node_modules" ]; then
-        info "  node_modules tidak ditemukan, menjalankan npm install..."
-        npm ci --legacy-peer-deps 2>&1 | grep -v "npm warn config" || npm install --legacy-peer-deps 2>&1 | grep -v "npm warn config" || warn "npm install bermasalah."
+        info "  node_modules tidak ditemukan, menjalankan npm ci..."
+        if ! NPM_INSTALL_OUTPUT=$(npm ci --legacy-peer-deps 2>&1) && \
+           ! NPM_INSTALL_OUTPUT=$(npm install --legacy-peer-deps 2>&1); then
+            echo "$NPM_INSTALL_OUTPUT" | grep -v "npm warn config" || true
+            error_exit "npm install GAGAL! Frontend assets tidak bisa dibangun."
+        fi
+        echo "$NPM_INSTALL_OUTPUT" | grep -v "npm warn config" || true
     fi
-    npm run build 2>&1 | grep -v "npm warn config" || warn "Frontend build bermasalah."
+
+    # Build WAJIB berhasil — kalau gagal, class CSS baru tidak akan ada
+    # di public/build dan UI akan tampil rusak di production.
+    if ! BUILD_OUTPUT=$(npm run build 2>&1); then
+        echo "$BUILD_OUTPUT" | grep -v "npm warn config" || true
+        echo ""
+        error_exit "Frontend build GAGAL! Perbaiki error di atas lalu jalankan ulang (aset lama masih dipakai)."
+    fi
+    echo "$BUILD_OUTPUT" | grep -v "npm warn config" || true
     success "Frontend built."
 else
     warn "No package.json found, skipping frontend build."
@@ -327,9 +444,9 @@ fi
 echo ""
 
 # ============================================================
-# Step 10: Fix ownership BEFORE cache
+# Step 11: Fix ownership BEFORE cache
 # ============================================================
-info "Step 10: Setting ownership before cache..."
+info "Step 11: Setting ownership before cache..."
 mkdir -p storage/framework/views
 mkdir -p storage/framework/cache/data
 mkdir -p storage/framework/sessions
@@ -341,9 +458,9 @@ success "Ownership set."
 echo ""
 
 # ============================================================
-# Step 11: Rebuild cache
+# Step 12: Rebuild cache
 # ============================================================
-info "Step 11: Optimizing application..."
+info "Step 12: Optimizing application..."
 php artisan config:cache --no-interaction 2>/dev/null || true
 php artisan route:cache --no-interaction 2>/dev/null || true
 php artisan view:cache --no-interaction 2>/dev/null || true
@@ -352,9 +469,9 @@ success "Cache optimized."
 echo ""
 
 # ============================================================
-# Step 12: Generate sitemap
+# Step 13: Generate sitemap
 # ============================================================
-info "Step 12: Generating sitemap..."
+info "Step 13: Generating sitemap..."
 php artisan sitemap:generate --no-interaction 2>/dev/null || warn "Sitemap generation failed (non-critical)."
 if [ -f "public/sitemap.xml" ]; then
     chown "${WEB_USER}:${WEB_USER}" public/sitemap.xml 2>/dev/null || true
@@ -364,9 +481,9 @@ success "Sitemap generated."
 echo ""
 
 # ============================================================
-# Step 13: Fix ownership AFTER cache
+# Step 14: Fix ownership AFTER cache
 # ============================================================
-info "Step 13: Fixing ownership after cache..."
+info "Step 14: Fixing ownership after cache..."
 chown -R "${WEB_USER}:${WEB_USER}" storage/framework/views || true
 chown -R "${WEB_USER}:${WEB_USER}" storage/framework/cache || true
 chown -R "${WEB_USER}:${WEB_USER}" storage/framework/sessions || true
@@ -378,9 +495,9 @@ success "Ownership fixed."
 echo ""
 
 # ============================================================
-# Step 14: Restart queue worker
+# Step 15: Restart queue worker
 # ============================================================
-info "Step 14: Restarting queue worker..."
+info "Step 15: Restarting queue worker..."
 QUEUE_OUTPUT=$(php artisan queue:restart 2>&1)
 if echo "$QUEUE_OUTPUT" | grep -qi "Redis\|Class.*not found"; then
     warn "Queue restart: Redis extension tidak tersedia. Queue berjalan dengan database driver."
@@ -390,9 +507,9 @@ fi
 echo ""
 
 # ============================================================
-# Step 15: Backfill thumbnail variants (non-critical)
+# Step 16: Backfill thumbnail variants (non-critical)
 # ============================================================
-info "Step 15: Backfilling thumbnail variants..."
+info "Step 16: Backfilling thumbnail variants..."
 BACKFILL_OUTPUT=$(php artisan backfill:thumbnail-variants --no-interaction 2>&1) || true
 if echo "$BACKFILL_OUTPUT" | grep -qi "command.*not found\|there are no commands\|unknown command"; then
     warn "backfill:thumbnail-variants command not found (skip)."
@@ -404,9 +521,61 @@ fi
 echo ""
 
 # ============================================================
-# Step 16: Deploy nginx performance config (BT Panel / aaPanel)
+# Step 17: Reload PHP-FPM (flush opcache)
 # ============================================================
-info "Step 16: Deploying nginx performance config..."
+# Tanpa reload, opcache PHP bisa tetap menyajikan bytecode lama sehingga
+# kelas/file PHP baru (service, command, controller) terlihat "tidak ada"
+# sampai FPM di-reload manual.
+info "Step 17: Reloading PHP-FPM..."
+PHP_FPM_RELOADED=false
+PHP_VERSION_SHORT=$(echo "$PHP_VERSION" | cut -d. -f1,2)
+
+# 1) aaPanel style init script: /etc/init.d/php-fpm-84
+for init_script in /etc/init.d/php-fpm-*; do
+    [ -x "$init_script" ] || continue
+    if "$init_script" reload >/dev/null 2>&1; then
+        success "PHP-FPM reloaded via $(basename "$init_script")."
+        PHP_FPM_RELOADED=true
+        break
+    fi
+done
+
+# 2) systemd unit: php8.4-fpm / php-fpm
+if [ "$PHP_FPM_RELOADED" = false ] && command -v systemctl >/dev/null 2>&1; then
+    FPM_UNIT=""
+    for unit in "php${PHP_VERSION_SHORT}-fpm" php-fpm; do
+        # Cek unit .service ada DAN sedang aktif sebelum reload
+        if systemctl list-unit-files "${unit}.service" >/dev/null 2>&1 && \
+           systemctl is-active --quiet "${unit}.service" 2>/dev/null; then
+            FPM_UNIT="$unit"
+            break
+        fi
+    done
+    if [ -n "$FPM_UNIT" ]; then
+        if systemctl reload "$FPM_UNIT" >/dev/null 2>&1 || systemctl restart "$FPM_UNIT" >/dev/null 2>&1; then
+            success "PHP-FPM reloaded via systemctl (${FPM_UNIT})."
+            PHP_FPM_RELOADED=true
+        fi
+    fi
+fi
+
+# 3) Fallback: restart php-fpm service via service command
+if [ "$PHP_FPM_RELOADED" = false ] && command -v service >/dev/null 2>&1; then
+    if service php-fpm reload >/dev/null 2>&1 || service "php${PHP_VERSION_SHORT}-fpm" reload >/dev/null 2>&1; then
+        success "PHP-FPM reloaded via service."
+        PHP_FPM_RELOADED=true
+    fi
+fi
+
+if [ "$PHP_FPM_RELOADED" = false ]; then
+    warn "PHP-FPM tidak bisa di-reload otomatis. Jalankan manual: 'systemctl reload php${PHP_VERSION_SHORT}-fpm' agar file PHP baru aktif."
+fi
+echo ""
+
+# ============================================================
+# Step 18: Deploy nginx performance config (BT Panel / aaPanel)
+# ============================================================
+info "Step 18: Deploying nginx performance config..."
 NGINX_EXTENSION_DIR="/www/server/panel/vhost/nginx/extension/noteds.com"
 if [ -d "$NGINX_EXTENSION_DIR" ] || [ -d "$(dirname "$NGINX_EXTENSION_DIR")" ]; then
     mkdir -p "$NGINX_EXTENSION_DIR" 2>/dev/null || true
@@ -428,9 +597,9 @@ fi
 echo ""
 
 # ============================================================
-# Step 17: Clear application cache for observer-triggered changes
+# Step 19: Clear application cache for observer-triggered changes
 # ============================================================
-info "Step 17: Final cache clear & warm..."
+info "Step 19: Final cache clear & warm..."
 php artisan cache:clear --no-interaction 2>/dev/null || true
 php artisan config:cache --no-interaction 2>/dev/null || true
 php artisan route:cache --no-interaction 2>/dev/null || true
@@ -454,6 +623,14 @@ fi
 echo -e "${BLUE}Commit terakhir:${NC}"
 git log --oneline -1 2>/dev/null || echo "  (tidak bisa membaca git log)"
 echo ""
+
+# Tunjukkan backup database terakhir (bila ada)
+LAST_BACKUP=$(ls -1t storage/backups/pre-migrate-* 2>/dev/null | head -1)
+if [ -n "$LAST_BACKUP" ]; then
+    echo -e "${BLUE}Backup terakhir:${NC} ${LAST_BACKUP}"
+    echo -e "  Rollback bila perlu: restore file di atas sebelum menjalankan migrasi ulang."
+    echo ""
+fi
 
 APP_URL=$(php artisan tinker --execute 'echo config("app.url");' 2>/dev/null || echo 'https://noteds.com')
 echo -e "${BLUE}Access:${NC}"

@@ -302,10 +302,9 @@ echo ""
 
 # Step 6: Run migrations (CRITICAL — gagal = stop)
 info "Step 6: Running migrations..."
-MIGRATION_OUTPUT=$(php artisan migrate --force --no-interaction 2>&1)
-MIGRATION_EXIT=$?
-
-if [ $MIGRATION_EXIT -ne 0 ]; then
+# Catatan: `set -e` + trap ERR mematikan script sebelum `$?` terbaca,
+# jadi status command WAJIB dicek dengan pola `if ! VAR=$(cmd)`.
+if ! MIGRATION_OUTPUT=$(php artisan migrate --force --no-interaction 2>&1); then
     echo -e "${RED}Migration output:${NC}"
     echo "$MIGRATION_OUTPUT"
     echo ""
@@ -322,10 +321,7 @@ echo ""
 
 # Step 7: Seed superadmin (tidak critical — superadmin mungkin sudah ada)
 info "Step 7: Running superadmin seeder..."
-SEEDER_OUTPUT=$(php artisan db:seed --class=SuperAdminSeeder --force --no-interaction 2>&1)
-SEEDER_EXIT=$?
-
-if [ $SEEDER_EXIT -ne 0 ]; then
+if ! SEEDER_OUTPUT=$(php artisan db:seed --class=SuperAdminSeeder --force --no-interaction 2>&1); then
     # Cek apakah error karena "already exists" (ini normal)
     if echo "$SEEDER_OUTPUT" | grep -qi "already exists\|unique\|duplicate"; then
         success "SuperAdmin sudah ada, seeder skipped."
@@ -343,12 +339,24 @@ php artisan storage:link --force 2>/dev/null || true
 success "Storage link ready."
 echo ""
 
-# Step 9: Install npm dependencies & build
+# Step 9: Install npm dependencies & build (FATAL bila gagal)
 info "Step 9: Building frontend assets..."
 if [ -f "package.json" ]; then
     # Suppress deprecated npm config warnings (e.g. init.module)
-    npm ci --legacy-peer-deps 2>&1 | grep -v "npm warn config" || npm install --legacy-peer-deps 2>&1 | grep -v "npm warn config" || warn "npm install bermasalah."
-    npm run build 2>&1 | grep -v "npm warn config" || warn "Frontend build bermasalah."
+    if ! NPM_INSTALL_OUTPUT=$(npm ci --legacy-peer-deps 2>&1) && \
+       ! NPM_INSTALL_OUTPUT=$(npm install --legacy-peer-deps 2>&1); then
+        echo "$NPM_INSTALL_OUTPUT" | grep -v "npm warn config" || true
+        error_exit "npm install GAGAL! Frontend assets tidak bisa dibangun."
+    fi
+    echo "$NPM_INSTALL_OUTPUT" | grep -v "npm warn config" || true
+
+    # Build WAJIB berhasil — tanpa manifest Vite, semua halaman akan error 500.
+    if ! BUILD_OUTPUT=$(npm run build 2>&1); then
+        echo "$BUILD_OUTPUT" | grep -v "npm warn config" || true
+        echo ""
+        error_exit "Frontend build GAGAL! Vite manifest tidak terbentuk sehingga semua halaman akan error 500."
+    fi
+    echo "$BUILD_OUTPUT" | grep -v "npm warn config" || true
     success "Frontend built."
 else
     warn "No package.json found, skipping frontend build."
@@ -422,8 +430,57 @@ else
 fi
 echo ""
 
-# Step 16: Deploy nginx performance config (BT Panel / aaPanel)
-info "Step 16: Deploying nginx performance config..."
+# Step 16: Reload PHP-FPM (flush opcache)
+# Tanpa reload, opcache PHP bisa tetap menyajikan bytecode lama sehingga
+# kelas/file PHP baru (service, command, controller) terlihat "tidak ada".
+info "Step 16: Reloading PHP-FPM..."
+PHP_FPM_RELOADED=false
+PHP_VERSION_SHORT=$(echo "$PHP_VERSION" | cut -d. -f1,2)
+
+# 1) aaPanel style init script: /etc/init.d/php-fpm-84
+for init_script in /etc/init.d/php-fpm-*; do
+    [ -x "$init_script" ] || continue
+    if "$init_script" reload >/dev/null 2>&1; then
+        success "PHP-FPM reloaded via $(basename "$init_script")."
+        PHP_FPM_RELOADED=true
+        break
+    fi
+done
+
+# 2) systemd unit: php8.4-fpm / php-fpm
+if [ "$PHP_FPM_RELOADED" = false ] && command -v systemctl >/dev/null 2>&1; then
+    FPM_UNIT=""
+    for unit in "php${PHP_VERSION_SHORT}-fpm" php-fpm; do
+        # Cek unit .service ada DAN sedang aktif sebelum reload
+        if systemctl list-unit-files "${unit}.service" >/dev/null 2>&1 && \
+           systemctl is-active --quiet "${unit}.service" 2>/dev/null; then
+            FPM_UNIT="$unit"
+            break
+        fi
+    done
+    if [ -n "$FPM_UNIT" ]; then
+        if systemctl reload "$FPM_UNIT" >/dev/null 2>&1 || systemctl restart "$FPM_UNIT" >/dev/null 2>&1; then
+            success "PHP-FPM reloaded via systemctl (${FPM_UNIT})."
+            PHP_FPM_RELOADED=true
+        fi
+    fi
+fi
+
+# 3) Fallback: reload php-fpm service via service command
+if [ "$PHP_FPM_RELOADED" = false ] && command -v service >/dev/null 2>&1; then
+    if service php-fpm reload >/dev/null 2>&1 || service "php${PHP_VERSION_SHORT}-fpm" reload >/dev/null 2>&1; then
+        success "PHP-FPM reloaded via service."
+        PHP_FPM_RELOADED=true
+    fi
+fi
+
+if [ "$PHP_FPM_RELOADED" = false ]; then
+    warn "PHP-FPM tidak bisa di-reload otomatis. Jalankan manual: 'systemctl reload php${PHP_VERSION_SHORT}-fpm'."
+fi
+echo ""
+
+# Step 17: Deploy nginx performance config (BT Panel / aaPanel)
+info "Step 17: Deploying nginx performance config..."
 NGINX_EXTENSION_DIR="/www/server/panel/vhost/nginx/extension/noteds.com"
 if [ -d "$NGINX_EXTENSION_DIR" ] || [ -d "$(dirname "$NGINX_EXTENSION_DIR")" ]; then
     mkdir -p "$NGINX_EXTENSION_DIR" 2>/dev/null || true
