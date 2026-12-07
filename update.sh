@@ -184,6 +184,11 @@ if [ ! -d ".git" ]; then
     error_exit "Bukan git repository! Tidak bisa pull update."
 fi
 
+# Abaikan perubahan mode file (chmod) yang dilakukan script ini sendiri.
+# Tanpa ini, `chmod -R 775 storage` membuat .gitignore yang di-track
+# terlihat "dirty" dan memicu `git stash` baru di setiap deploy.
+git config core.fileMode false
+
 # Check if there are uncommitted changes
 if ! git diff --quiet 2>/dev/null; then
     warn "Ada perubahan lokal yang belum di-commit. Akan di-stash sebelum pull."

@@ -217,6 +217,13 @@ if [ -f ".env" ]; then
     fi
 fi
 
+# Abaikan perubahan mode file (chmod) yang dilakukan script ini sendiri.
+# Tanpa ini, `chmod -R 775 storage` membuat .gitignore yang di-track
+# terlihat "dirty" dan memicu `git stash` baru di setiap deploy.
+if [ -d ".git" ]; then
+    git config core.fileMode false 2>/dev/null || true
+fi
+
 success "Pre-flight checks passed."
 echo ""
 

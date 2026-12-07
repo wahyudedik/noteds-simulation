@@ -144,6 +144,26 @@ it('mencegah git menunggu prompt kredensial', function () {
     expect(updateScriptContents())->toContain('export GIT_TERMINAL_PROMPT=0');
 });
 
+it('mengabaikan perubahan mode file agar git stash tidak menumpuk', function () {
+    $script = updateScriptContents();
+
+    // chmod -R 775 storage membuat .gitignore yang di-track terlihat dirty,
+    // sehingga setiap deploy membuat stash baru. core.fileMode=false mencegahnya.
+    expect($script)->toContain('git config core.fileMode false');
+
+    $fileModePosition = strpos($script, 'git config core.fileMode false');
+    $diffPosition = strpos($script, 'git diff --quiet');
+
+    // Efeknya harus sudah aktif di run yang sama, sebelum pengecekan diff
+    expect($fileModePosition)->not->toBeFalse()
+        ->and($diffPosition)->not->toBeFalse()
+        ->and($fileModePosition)->toBeLessThan($diffPosition);
+});
+
+it('mengabaikan perubahan mode file pada deploy.sh', function () {
+    expect(deploymentScriptContents('deploy.sh'))->toContain('git config core.fileMode false');
+});
+
 it('membersihkan karakter CR saat membaca nilai .env', function () {
     $script = updateScriptContents();
 
