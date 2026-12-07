@@ -50,6 +50,18 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        if (! $this->user()->isActive()) {
+            Auth::logout();
+
+            $this->session()->invalidate();
+            $this->session()->regenerateToken();
+
+            throw ValidationException::withMessages([
+                'email' => 'Akun Anda telah dinonaktifkan. Hubungi Superadmin di WhatsApp '
+                    .config('app.whatsapp').' untuk bantuan.',
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 

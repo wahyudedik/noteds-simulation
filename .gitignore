@@ -1,3 +1,16 @@
+# Shell quoting artifacts (stray PHP snippets from mis-quoted commands)
+$null
+-p/
+toArray()
+toArray())
+getLocale())
+json_encode($b
+Noteds'
+count()
+
+# Temporary server diagnostics script
+/public/check.php
+
 *.log
 .DS_Store
 .env

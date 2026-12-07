@@ -3,13 +3,18 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\EmailVerificationLog;
 use App\Models\User;
+use App\Services\EmailVerificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class UserController extends Controller
 {
+    public function __construct(protected EmailVerificationService $emailVerificationService) {}
+
     /**
      * Display a listing of users.
      */
@@ -31,6 +36,16 @@ class UserController extends Controller
             $query->where('role', $request->input('role'));
         }
 
+        if ($request->filled('status')) {
+            $status = $request->input('status');
+
+            if ($status === 'active') {
+                $query->active();
+            } elseif ($status === 'inactive') {
+                $query->where('is_active', false);
+            }
+        }
+
         $users = $query->latest()->paginate(20)->withQueryString();
 
         return view('admin.users.index', compact('users'));
@@ -41,9 +56,15 @@ class UserController extends Controller
      */
     public function show(User $user): View
     {
-        $user->load(['simulations' => function ($q) {
-            $q->latest()->take(10);
-        }, 'badges']);
+        $user->load([
+            'simulations' => function ($q) {
+                $q->latest()->take(10);
+            },
+            'badges',
+            'emailVerificationLogs' => function ($q) {
+                $q->with('admin')->latest()->take(10);
+            },
+        ]);
 
         $stats = [
             'simulations' => $user->simulations()->count(),
@@ -66,7 +87,8 @@ class UserController extends Controller
             'role' => 'required|in:user,creator,admin,superadmin',
         ]);
 
-        $currentUser = auth()->user();
+        /** @var User $currentUser */
+        $currentUser = Auth::user();
 
         // Prevent non-superadmin from assigning superadmin role
         if ($validated['role'] === 'superadmin' && ! $currentUser->isSuperAdmin()) {
@@ -96,17 +118,65 @@ class UserController extends Controller
 
     /**
      * Deactivate user account.
+     *
+     * Account state is tracked exclusively through `is_active` and
+     * `deactivated_at`. Email verification (`email_verified_at`) is a separate
+     * concern and is intentionally left untouched — the previous behaviour of
+     * nulling it has been replaced now that the dedicated flag exists.
      */
     public function deactivate(User $user): RedirectResponse
     {
-        if ($user->id === auth()->id()) {
+        if ($user->id === Auth::id()) {
             return redirect()->back()->with('error', 'Anda tidak dapat menonaktifkan akun sendiri.');
         }
 
-        $user->update(['email_verified_at' => null]);
+        if (! $user->isActive()) {
+            return redirect()->back()->with('error', "Akun pengguna {$user->name} sudah dalam keadaan nonaktif.");
+        }
+
+        $user->update([
+            'is_active' => false,
+            'deactivated_at' => now(),
+        ]);
+
+        /** @var User $admin */
+        $admin = Auth::user();
+
+        $this->emailVerificationService->logAccountStatusChange(
+            user: $user,
+            admin: $admin,
+            action: EmailVerificationLog::ACTION_ACCOUNT_DEACTIVATED,
+        );
 
         return redirect()->route('admin.users.show', $user)
             ->with('success', "Akun pengguna {$user->name} berhasil dinonaktifkan.");
+    }
+
+    /**
+     * Reactivate a previously deactivated user account.
+     */
+    public function activate(Request $request, User $user): RedirectResponse
+    {
+        if ($user->isActive()) {
+            return redirect()->back()->with('error', "Akun pengguna {$user->name} sudah dalam keadaan aktif.");
+        }
+
+        $user->update([
+            'is_active' => true,
+            'deactivated_at' => null,
+        ]);
+
+        /** @var User $admin */
+        $admin = $request->user();
+
+        $this->emailVerificationService->logAccountStatusChange(
+            user: $user,
+            admin: $admin,
+            action: EmailVerificationLog::ACTION_ACCOUNT_ACTIVATED,
+        );
+
+        return redirect()->route('admin.users.show', $user)
+            ->with('success', "Akun pengguna {$user->name} berhasil diaktifkan kembali.");
     }
 
     /**
@@ -151,11 +221,41 @@ class UserController extends Controller
     }
 
     /**
+     * Manually verify a user's email address.
+     *
+     * This only touches the email verification state (`email_verified_at`); it
+     * never modifies creator verification fields (`verified_at`,
+     * `verification_notes`) nor the account lifecycle state (`is_active`,
+     * `deactivated_at`). Verifying the email of a deactivated user does NOT
+     * reactivate that account. Admins may not verify their own account to
+     * prevent bypassing their own verification flow.
+     */
+    public function verifyEmail(Request $request, User $user): RedirectResponse
+    {
+        if ($user->email === null || $user->email === '') {
+            return redirect()->back()->with('error', 'Pengguna ini tidak memiliki alamat email yang dapat diverifikasi.');
+        }
+
+        if ($user->id === $request->user()->id) {
+            return redirect()->back()->with('error', 'Anda tidak dapat memverifikasi email akun sendiri.');
+        }
+
+        if ($user->hasVerifiedEmail()) {
+            return redirect()->back()->with('error', 'Email pengguna sudah terverifikasi.');
+        }
+
+        $this->emailVerificationService->verifyManually($user, $request->user());
+
+        return redirect()->route('admin.users.show', $user)
+            ->with('success', 'Email pengguna berhasil diverifikasi secara manual.');
+    }
+
+    /**
      * Delete user account.
      */
     public function destroy(User $user): RedirectResponse
     {
-        if ($user->id === auth()->id()) {
+        if ($user->id === Auth::id()) {
             return redirect()->back()->with('error', 'Anda tidak dapat menghapus akun sendiri.');
         }
 

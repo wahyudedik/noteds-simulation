@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\SimulationController as AdminSimulationController
 use App\Http\Controllers\Admin\SponsorController as AdminSponsorController;
 use App\Http\Controllers\Admin\SponsorshipController as AdminSponsorshipController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Admin\VerificationLogController as AdminVerificationLogController;
 use App\Http\Middleware\CheckRole;
 use Illuminate\Support\Facades\Route;
 
@@ -38,7 +39,9 @@ Route::middleware(['auth', CheckRole::class.':superadmin,admin'])->prefix('admin
     Route::post('/users/{user}/approve-creator', [AdminUserController::class, 'approveCreator'])->name('users.approve-creator');
     Route::post('/users/{user}/verify-creator', [AdminUserController::class, 'verifyCreator'])->name('users.verify-creator');
     Route::post('/users/{user}/revoke-verification', [AdminUserController::class, 'revokeVerification'])->name('users.revoke-verification');
+    Route::post('/users/{user}/verify-email', [AdminUserController::class, 'verifyEmail'])->name('users.verify-email');
     Route::patch('/users/{user}/deactivate', [AdminUserController::class, 'deactivate'])->name('users.deactivate');
+    Route::patch('/users/{user}/activate', [AdminUserController::class, 'activate'])->name('users.activate');
     Route::delete('/users/{user}', [AdminUserController::class, 'destroy'])->name('users.destroy');
 
     // Category Management
@@ -64,6 +67,9 @@ Route::middleware(['auth', CheckRole::class.':superadmin,admin'])->prefix('admin
     Route::post('/logs/clear', [AdminErrorLogController::class, 'clear'])->name('logs.clear');
     Route::get('/logs/download', [AdminErrorLogController::class, 'download'])->name('logs.download');
     Route::get('/logs/{id}', [AdminErrorLogController::class, 'show'])->name('logs.show')->where('id', '[0-9]+');
+
+    // Verification & Account Status Audit Trail
+    Route::get('/verification-logs', [AdminVerificationLogController::class, 'index'])->name('verification-logs.index');
 
     // Platform Ads Management
     Route::get('/ads', [AdminAdController::class, 'index'])->name('ads.index');

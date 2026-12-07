@@ -29,10 +29,18 @@
                             <option value="superadmin" {{ request('role') === 'superadmin' ? 'selected' : '' }}>Superadmin</option>
                         </select>
                     </div>
+                    <div class="w-40">
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Status Akun</label>
+                        <select name="status" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                            <option value="">Semua Status</option>
+                            <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>Aktif</option>
+                            <option value="inactive" {{ request('status') === 'inactive' ? 'selected' : '' }}>Nonaktif</option>
+                        </select>
+                    </div>
                     <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition">
                         Filter
                     </button>
-                    @if(request()->hasAny(['search', 'role']))
+                    @if(request()->hasAny(['search', 'role', 'status']))
                         <a href="{{ route('admin.users.index') }}" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-lg transition">
                             Reset
                         </a>
@@ -50,6 +58,8 @@
                                     <tr class="border-b border-gray-200 dark:border-gray-700">
                                         <th class="text-left py-3 px-2 text-gray-500 dark:text-gray-400 font-medium">Pengguna</th>
                                         <th class="text-left py-3 px-2 text-gray-500 dark:text-gray-400 font-medium">Role</th>
+                                        <th class="text-center py-3 px-2 text-gray-500 dark:text-gray-400 font-medium">Email</th>
+                                        <th class="text-center py-3 px-2 text-gray-500 dark:text-gray-400 font-medium">Status Akun</th>
                                         <th class="text-center py-3 px-2 text-gray-500 dark:text-gray-400 font-medium">Experience</th>
                                         <th class="text-center py-3 px-2 text-gray-500 dark:text-gray-400 font-medium">Poin</th>
                                         <th class="text-center py-3 px-2 text-gray-500 dark:text-gray-400 font-medium">Level</th>
@@ -89,6 +99,31 @@
                                                 @default
                                                     <span class="inline-flex px-2 py-0.5 text-xs font-medium bg-gray-100 text-gray-700 dark:text-gray-300 rounded-full">User</span>
                                             @endswitch
+                                        </td>
+                                        <td class="py-3 px-2 text-center">
+                                            @if($user->hasVerifiedEmail())
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 rounded-full" title="Diverifikasi {{ $user->email_verified_at?->format('d M Y H:i') }}">
+                                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                                    Terverifikasi
+                                                </span>
+                                            @else
+                                                <span class="inline-flex items-center px-2 py-0.5 text-xs font-medium bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400 rounded-full">
+                                                    Belum
+                                                </span>
+                                            @endif
+                                        </td>
+                                        <td class="py-3 px-2 text-center">
+                                            @if($user->is_active)
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 rounded-full">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                                    Akun Aktif
+                                                </span>
+                                            @else
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 rounded-full" title="Dinonaktifkan {{ $user->deactivated_at?->format('d M Y H:i') }}">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                                                    Nonaktif
+                                                </span>
+                                            @endif
                                         </td>
                                         <td class="py-3 px-2 text-center text-gray-500 dark:text-gray-400">{{ $user->simulations_count }}</td>
                                         <td class="py-3 px-2 text-center text-gray-500 dark:text-gray-400">{{ number_format($user->total_points) }}</td>

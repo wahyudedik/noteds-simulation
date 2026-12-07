@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Notifications\VerifyEmailNotification;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'username', 'email', 'password', 'role', 'avatar', 'bio', 'google_id', 'verified_at', 'verification_notes'])]
+#[Fillable(['name', 'username', 'email', 'password', 'role', 'avatar', 'bio', 'google_id', 'verified_at', 'verification_notes', 'is_active', 'deactivated_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -31,8 +33,43 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'verified_at' => 'datetime',
+            'deactivated_at' => 'datetime',
+            'is_active' => 'boolean',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Determine whether the account is currently active.
+     *
+     * A user is considered inactive only when the dedicated `is_active` flag is
+     * explicitly set to false. Email verification is intentionally unrelated to
+     * this state.
+     */
+    public function isActive(): bool
+    {
+        return (bool) $this->is_active;
+    }
+
+    /**
+     * Limit the query to active accounts.
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopeActive(Builder $query): void
+    {
+        $query->where('is_active', true);
+    }
+
+    /**
+     * Send the email verification notification.
+     *
+     * Uses a custom notification that includes the WhatsApp support contact
+     * while preserving the framework's signed verification URL.
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new VerifyEmailNotification);
     }
 
     /**
@@ -123,6 +160,22 @@ class User extends Authenticatable implements MustVerifyEmail
     public function notifications(): HasMany
     {
         return $this->hasMany(Notification::class);
+    }
+
+    /**
+     * Get the audit trail entries targeting this user.
+     */
+    public function emailVerificationLogs(): HasMany
+    {
+        return $this->hasMany(EmailVerificationLog::class);
+    }
+
+    /**
+     * Get the audit trail entries performed by this user as an administrator.
+     */
+    public function emailVerificationActions(): HasMany
+    {
+        return $this->hasMany(EmailVerificationLog::class, 'admin_id');
     }
 
     /**

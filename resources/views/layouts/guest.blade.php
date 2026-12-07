@@ -5,7 +5,18 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>{{ config('app.name', 'Noteds') }} - {{ request()->routeIs('login') ? 'Masuk' : 'Daftar' }}</title>
+        @php
+            $guestPageTitle = match (true) {
+                request()->routeIs('login') => 'Masuk',
+                request()->routeIs('register') => 'Daftar',
+                request()->routeIs('verification.notice') => 'Verifikasi Email',
+                request()->routeIs('password.request') => 'Lupa Password',
+                request()->routeIs('password.reset') => 'Atur Ulang Password',
+                request()->routeIs('password.confirm') => 'Konfirmasi Password',
+                default => 'Masuk',
+            };
+        @endphp
+        <title>{{ config('app.name', 'Noteds') }} - {{ $guestPageTitle }}</title>
         <link rel="icon" type="image/jpeg" href="{{ asset('favicon.jpeg') }}">
 
         <!-- Fonts -->

@@ -1,7 +1,11 @@
 {{-- WhatsApp Floating Contact Button --}}
 {{-- Posisi bottom-left, tidak bentrok dengan Back to Top (bottom-right) --}}
+@php
+    $whatsappNumber = config('app.whatsapp', '6281529211963');
+    $whatsappMessage = rawurlencode('Halo Noteds, saya tertarik dengan platform ini');
+@endphp
 <div class="wa-float-btn">
-    <a href="https://wa.me/6281529211963?text=Halo%20Noteds%2C%20saya%20tertarik%20dengan%20platform%20ini"
+    <a href="https://wa.me/{{ $whatsappNumber }}?text={{ $whatsappMessage }}"
        target="_blank"
        rel="noopener noreferrer"
        aria-label="Hubungi Noteds via WhatsApp">

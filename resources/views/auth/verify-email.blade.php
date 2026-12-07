@@ -13,6 +13,31 @@
         </div>
     @endif
 
+    {{-- Bantuan verifikasi manual via WhatsApp --}}
+    @php
+        $whatsappNumber = config('app.whatsapp', '6281529211963');
+        $whatsappMessage = 'Halo Superadmin NotEDs, saya butuh bantuan verifikasi email akun saya';
+
+        if (auth()->user()?->email !== null) {
+            $whatsappMessage .= ' ('.auth()->user()->email.')';
+        }
+
+        $whatsappUrl = 'https://wa.me/'.$whatsappNumber.'?text='.rawurlencode($whatsappMessage);
+    @endphp
+
+    <div class="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-300">
+        <p class="font-semibold text-blue-900 dark:text-blue-200">Belum menerima email verifikasi atau butuh verifikasi manual?</p>
+        <p class="mt-1">
+            Hubungi Superadmin via
+            <a href="{{ $whatsappUrl }}"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="font-semibold underline underline-offset-2 hover:text-blue-600 dark:hover:text-blue-200">
+                WhatsApp
+            </a>.
+        </p>
+    </div>
+
     <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
         <form method="POST" action="{{ route('verification.send') }}">
             @csrf

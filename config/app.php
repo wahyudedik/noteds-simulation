@@ -126,6 +126,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | WhatsApp Support Number
+    |--------------------------------------------------------------------------
+    |
+    | Support number used for manual email verification and contact links.
+    | Use international format without "+", spaces, or dashes.
+    |
+    */
+
+    'whatsapp' => env('WHATSAPP_NUMBER', '6281529211963'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Social Media URLs
     |--------------------------------------------------------------------------
     |

@@ -84,7 +84,55 @@
                         </div>
                     </div>
 
-                    {{-- Verification Status --}}
+                    {{-- Email Verification Status --}}
+                    <div class="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-xl p-5 shadow-sm">
+                        <h4 class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-3">Status Email</h4>
+                        @if($user->hasVerifiedEmail())
+                            <div class="flex items-center gap-2 mb-3">
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 rounded-full">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                    Terverifikasi
+                                </span>
+                            </div>
+                            <p class="text-xs text-gray-400 dark:text-gray-500">Diverifikasi {{ $user->email_verified_at?->format('d M Y H:i') }}</p>
+                        @else
+                            <p class="text-sm text-gray-400 dark:text-gray-500 italic mb-3">Belum terverifikasi</p>
+                            <form action="{{ route('admin.users.verify-email', $user) }}" method="POST">
+                                @csrf
+                                <button type="button" onclick="confirmSubmit(this.closest('form'), 'Verifikasi email {{ addslashes($user->email) }} secara manual?')" class="w-full px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition inline-flex items-center justify-center gap-1.5">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                                    Verifikasi Email Sekarang
+                                </button>
+                            </form>
+                        @endif
+                    </div>
+
+                    {{-- Account Status --}}
+                    <div class="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-xl p-5 shadow-sm">
+                        <h4 class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-3">Status Akun</h4>
+                        @if($user->isActive())
+                            <div class="flex items-center gap-2 mb-2">
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 rounded-full">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                    Akun Aktif
+                                </span>
+                            </div>
+                            <p class="text-xs text-gray-400 dark:text-gray-500">Pengguna dapat masuk ke akun dan menggunakan platform.</p>
+                        @else
+                            <div class="flex items-center gap-2 mb-2">
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 rounded-full">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                                    Nonaktif
+                                </span>
+                            </div>
+                            @if($user->deactivated_at)
+                                <p class="text-xs text-gray-400 dark:text-gray-500 mb-1">Dinonaktifkan {{ $user->deactivated_at->format('d M Y H:i') }}</p>
+                            @endif
+                            <p class="text-xs text-gray-400 dark:text-gray-500">Akun ini tidak dapat masuk hingga diaktifkan kembali. Gunakan tombol <span class="font-medium">Aktifkan Kembali</span> di Zona Berbahaya.</p>
+                        @endif
+                    </div>
+
+                    {{-- Creator Verification Status --}}
                     <div class="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-xl p-5 shadow-sm">
                         <h4 class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-3">Status Verifikasi</h4>
                         @if($user->isVerifiedCreator())
@@ -221,18 +269,91 @@
                         @endif
                     </div>
 
+                    {{-- Verification & Account Status History --}}
+                    <div class="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-xl p-6 shadow-sm">
+                        <div class="flex items-center justify-between gap-3 mb-4">
+                            <h4 class="text-sm font-medium text-gray-900 dark:text-white">Riwayat Verifikasi & Status Akun</h4>
+                            <a href="{{ route('admin.verification-logs.index', ['q' => $user->email]) }}" class="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap">
+                                Lihat semua riwayat
+                            </a>
+                        </div>
+                        @if($user->emailVerificationLogs->count() > 0)
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full text-sm">
+                                    <thead>
+                                        <tr class="text-left text-xs font-medium text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-700">
+                                            <th class="py-2 pr-4 whitespace-nowrap">Waktu</th>
+                                            <th class="py-2 pr-4 whitespace-nowrap">Aksi</th>
+                                            <th class="py-2 pr-4 whitespace-nowrap">Pelaku</th>
+                                            <th class="py-2 pr-4 whitespace-nowrap">Email</th>
+                                            <th class="py-2">Catatan</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+                                        @foreach($user->emailVerificationLogs as $log)
+                                            <tr class="align-top">
+                                                <td class="py-2 pr-4 whitespace-nowrap text-gray-500 dark:text-gray-400">
+                                                    {{ $log->created_at?->format('d M Y H:i') }}
+                                                </td>
+                                                <td class="py-2 pr-4 whitespace-nowrap">
+                                                    @switch($log->action)
+                                                        @case('email_verified')
+                                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 rounded-full">Email Diverifikasi</span>
+                                                            @break
+                                                        @case('email_revoked')
+                                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 rounded-full">Verifikasi Dicabut</span>
+                                                            @break
+                                                        @case('account_deactivated')
+                                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400 rounded-full">Akun Dinonaktifkan</span>
+                                                            @break
+                                                        @case('account_activated')
+                                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 rounded-full">Akun Diaktifkan</span>
+                                                            @break
+                                                        @default
+                                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300 rounded-full">{{ $log->action }}</span>
+                                                    @endswitch
+                                                </td>
+                                                <td class="py-2 pr-4 whitespace-nowrap text-gray-700 dark:text-gray-300">
+                                                    {{ $log->admin?->name ?? 'Sistem' }}
+                                                </td>
+                                                <td class="py-2 pr-4 whitespace-nowrap text-gray-500 dark:text-gray-400">
+                                                    {{ $log->email ?? '—' }}
+                                                </td>
+                                                <td class="py-2 text-gray-500 dark:text-gray-400">
+                                                    {{ $log->notes ?? '—' }}
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @else
+                            <p class="text-sm text-gray-400 dark:text-gray-500 italic">Belum ada riwayat.</p>
+                        @endif
+                    </div>
+
                     {{-- Danger Zone --}}
                     <div class="bg-white dark:bg-gray-800 border border-red-200 dark:border-red-900/50 rounded-xl p-6 shadow-sm">
                         <h4 class="text-sm font-medium text-red-600 dark:text-red-400 mb-2">Zona Berbahaya</h4>
                         <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Tindakan yang dilakukan di sini tidak dapat dibatalkan.</p>
                         <div class="flex gap-3">
-                            <form action="{{ route('admin.users.deactivate', $user) }}" method="POST" class="inline">
-                                @csrf
-                                @method('PATCH')
-                                <button type="button" onclick="confirmSubmit(this.closest('form'), 'Nonaktifkan akun {{ $user->name }}?')" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-700 text-white text-sm font-medium rounded-lg transition">
-                                    Nonaktifkan
-                                </button>
-                            </form>
+                            @if($user->isActive())
+                                <form action="{{ route('admin.users.deactivate', $user) }}" method="POST" class="inline">
+                                    @csrf
+                                    @method('PATCH')
+                                    <button type="button" onclick="confirmSubmit(this.closest('form'), 'Nonaktifkan akun {{ $user->name }}? Pengguna tidak akan dapat masuk hingga diaktifkan kembali.')" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-700 text-white text-sm font-medium rounded-lg transition">
+                                        Nonaktifkan Akun
+                                    </button>
+                                </form>
+                            @else
+                                <form action="{{ route('admin.users.activate', $user) }}" method="POST" class="inline">
+                                    @csrf
+                                    @method('PATCH')
+                                    <button type="button" onclick="confirmSubmit(this.closest('form'), 'Aktifkan kembali akun {{ $user->name }}?')" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition">
+                                        Aktifkan Kembali
+                                    </button>
+                                </form>
+                            @endif
                             @if(!$user->isAdmin())
                             <form action="{{ route('admin.users.destroy', $user) }}" method="POST" class="inline">
                                 @csrf
